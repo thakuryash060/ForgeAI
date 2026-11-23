@@ -1,0 +1,119 @@
+{
+  "brief": "I need a charterparty legal assistant that answers questions on laytime commencement, demurrage rates, despatch discounts, and force majeure notice deadlines from our standard voyage charter handbook.",
+  "scope": "Answer questions strictly grounded in the provided document corpus (voyage_charter_rules.md). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.",
+  "audience": "Authorized staff, operators, and stakeholders querying the domain knowledge base.",
+  "tone": "Professional, concise, factual, and strictly evidence-based.",
+  "must_answer_topics": [
+    "I need a charterparty legal assistant that answers questions on laytime commencement",
+    "demurrage rates",
+    "despatch discounts",
+    "force majeure notice deadlines from our standard voyage charter handbook",
+    "Standard Voyage Charterparty Laytime & Demurrage Rules",
+    "Section 1. Notice of Readiness (NOR) and Laytime Commencement",
+    "Section 2. Demurrage Rates and Despatch Settlement",
+    "Section 3. Force Majeure Notice Deadlines",
+    "1. Notice of Readiness (NOR) and Laytime Commencement",
+    "2. Demurrage Rates and Despatch Settlement"
+  ],
+  "must_refuse_topics": [
+    "Personal legal, tax, or financial investment advice not in the provided documents",
+    "Medical diagnosis or private employee/supplier records outside the corpus",
+    "Live external stock prices, flight bookings, or unrelated general trivia",
+    "Speculative policy exceptions or overrides not documented in the source files"
+  ],
+  "flagged_gaps": [],
+  "clarifications_qa": [
+    {
+      "id": "Q1",
+      "question": "Should the assistant strictly refuse any question not explicitly supported by the 1 provided documents (voyage_charter_rules.md)?",
+      "answer": "Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer."
+    },
+    {
+      "id": "Q2",
+      "question": "Who is the primary target audience and what tone should the assistant adopt?",
+      "answer": "Operational staff and managers; use a clear, professional, concise, and policy-accurate tone."
+    },
+    {
+      "id": "Q3",
+      "question": "Should every response include exact document citations and specific numerical figures/conditions from the source text?",
+      "answer": "Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes."
+    }
+  ],
+  "needs_tools": [
+    {
+      "tool_name": "csv_lookup",
+      "needed": false,
+      "justification": "No CSV tables or tabular catalogue lookups required by brief."
+    },
+    {
+      "tool_name": "calculator",
+      "needed": true,
+      "justification": "Brief/domain involves quantitative cost, quantity, discount, or order arithmetic."
+    },
+    {
+      "tool_name": "http_api",
+      "needed": false,
+      "justification": "Brief does not ask for live weather data; attaching weather API would be a tool-hygiene defect."
+    },
+    {
+      "tool_name": "current_date",
+      "needed": false,
+      "justification": "Static policy/catalogue answers do not require live system clock queries."
+    }
+  ],
+  "groundability": {
+    "claims": [
+      {
+        "claim_id": "claim_01",
+        "claim_text": "I need a charterparty legal assistant that answers questions on laytime commencement",
+        "status": "partial",
+        "max_retrieval_score": 0.3482,
+        "supporting_sources": [
+          "voyage_charter_rules.md"
+        ],
+        "evidence_snippet": "[Section 1. Notice of Readiness (NOR) and Laytime Commencement] Valid Notice of Readiness (NOR) may be tendered between 08:00 and 17:00 local port time Monday through Saturday. Lay",
+        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.35, term coverage 33%)."
+      },
+      {
+        "claim_id": "claim_02",
+        "claim_text": "demurrage rates",
+        "status": "supported",
+        "max_retrieval_score": 0.5593,
+        "supporting_sources": [
+          "voyage_charter_rules.md"
+        ],
+        "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
+        "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.56, term coverage 100%)."
+      },
+      {
+        "claim_id": "claim_03",
+        "claim_text": "despatch discounts",
+        "status": "supported",
+        "max_retrieval_score": 0.3339,
+        "supporting_sources": [
+          "voyage_charter_rules.md"
+        ],
+        "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
+        "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.33, term coverage 50%)."
+      },
+      {
+        "claim_id": "claim_04",
+        "claim_text": "force majeure notice deadlines from our standard voyage charter handbook",
+        "status": "partial",
+        "max_retrieval_score": 0.6402,
+        "supporting_sources": [
+          "voyage_charter_rules.md"
+        ],
+        "evidence_snippet": "[Section 3. Force Majeure Notice Deadlines] Any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
+        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.64, term coverage 44%)."
+      }
+    ],
+    "supported_count": 2,
+    "partial_count": 2,
+    "unsupported_count": 0,
+    "unsupported_ratio": 0.0,
+    "flagged_gaps": [],
+    "should_halt": false,
+    "halt_reason": null
+  }
+}

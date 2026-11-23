@@ -1,0 +1,58 @@
+# ForgeAI Configuration
+# All model names, endpoints, budgets, and thresholds are configurable here.
+
+llm:
+  # Supported providers: "ollama", "openai_compatible", "gemini", "heuristic_local"
+  # Set to "auto" to automatically probe Ollama (http://localhost:11434), then OpenAI/Groq/Gemini env vars,
+  # and seamlessly use the local rule-enhanced engine if offline.
+  provider: "auto"
+  ollama_base_url: "http://localhost:11434"
+  openai_base_url: "https://api.groq.com/openai/v1"
+  
+  # Primary generator / agent model (small open model)
+  model: "qwen2.5:7b-instruct"
+  # Secondary judge model (different model family where available to defend against self-preference bias)
+  judge_model: "llama3.1:8b-instruct"
+  # Embedding model
+  embedding_model: "nomic-embed-text"
+
+  temperature: 0.1
+  judge_temperature: 0.0
+  max_retries: 3
+  timeout_seconds: 60
+
+ingestion:
+  default_chunk_size: 600
+  default_chunk_overlap: 100
+  cache_dir: ".forge_cache"
+
+intake:
+  max_questions: 5
+  default_mode: "auto" # "auto" or "interactive"
+
+groundability:
+  min_claim_retrieval_score: 0.18
+  halt_unsupported_ratio: 0.65 # Halt generation if >65% of core brief claims are unsupported
+
+retrieval:
+  default_top_k: 4
+  default_hybrid_alpha: 0.55 # 1.0 = pure vector/TF-IDF dense, 0.0 = pure BM25 keyword
+  min_runtime_retrieval_score: 0.14 # Deterministic runtime refusal threshold
+
+eval:
+  min_total_cases: 20
+  target_answerable: 10
+  target_refuse: 5
+  target_edge: 5
+  dedupe_similarity_threshold: 0.85
+  holdout_ratio: 0.20 # 20% holdout cases to detect overfitting
+
+optimizer:
+  max_iterations: 3
+  early_stop_patience: 1
+  revert_on_regression: true
+
+budget:
+  max_tokens_per_run: 500000
+  max_wall_clock_seconds: 600
+  min_score_delta_to_continue: 0.01

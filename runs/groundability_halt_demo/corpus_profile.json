@@ -1,0 +1,97 @@
+{
+  "folder_path": "demo_data/hr_policy/docs",
+  "folder_hash": "7659488904970ff2",
+  "total_docs": 3,
+  "total_chunks": 11,
+  "total_chars": 5811,
+  "avg_doc_chars": 1937.0,
+  "has_csv_tables": false,
+  "table_heavy_ratio": 0.0,
+  "all_topics": [
+    "gifts",
+    "remote",
+    "work",
+    "days",
+    "shore",
+    "staff",
+    "oceanai",
+    "hospitality",
+    "grievance",
+    "written",
+    "within",
+    "working",
+    "formal",
+    "employee",
+    "disciplinary",
+    "leave",
+    "paid",
+    "calendar",
+    "annual",
+    "year"
+  ],
+  "documents": [
+    {
+      "doc_name": "code_of_conduct_and_ethics.pdf",
+      "doc_type": "pdf",
+      "title": "Code Of Conduct And Ethics",
+      "summary": "PDF document covering gifts, remote, work, days. Preview: OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2026-02) Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts, gift cards, or loan guarantees of any amount. Promotional...",
+      "top_topics": [
+        "gifts",
+        "remote",
+        "work",
+        "days",
+        "shore",
+        "staff",
+        "oceanai",
+        "hospitality"
+      ],
+      "headings": [],
+      "csv_columns": [],
+      "chunk_count": 4,
+      "total_chars": 2075,
+      "is_table_heavy": false
+    },
+    {
+      "doc_name": "grievance_and_disciplinary_procedure.pdf",
+      "doc_type": "pdf",
+      "title": "Grievance And Disciplinary Procedure",
+      "summary": "PDF document covering grievance, written, within, working. Preview: OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03) Section 1. Formal Grievance Filing and SLA Timelines An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within...",
+      "top_topics": [
+        "grievance",
+        "written",
+        "within",
+        "working",
+        "days",
+        "formal",
+        "employee",
+        "disciplinary"
+      ],
+      "headings": [],
+      "csv_columns": [],
+      "chunk_count": 3,
+      "total_chars": 1597,
+      "is_table_heavy": false
+    },
+    {
+      "doc_name": "leave_and_time_off_policy.pdf",
+      "doc_type": "pdf",
+      "title": "Leave And Time Off Policy",
+      "summary": "PDF document covering leave, days, paid, calendar. Preview: OceanAI Maritime Shore Staff Leave & Time-Off Policy (HR-POL-2026-01) Section 1. Annual Paid Leave Entitlement and Carry-Over Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year....",
+      "top_topics": [
+        "leave",
+        "days",
+        "paid",
+        "calendar",
+        "shore",
+        "annual",
+        "year",
+        "staff"
+      ],
+      "headings": [],
+      "csv_columns": [],
+      "chunk_count": 4,
+      "total_chars": 2139,
+      "is_table_heavy": false
+    }
+  ]
+}

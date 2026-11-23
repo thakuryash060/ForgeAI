@@ -1,0 +1,55 @@
+{
+  "claims": [
+    {
+      "claim_id": "claim_01",
+      "claim_text": "I need a charterparty legal assistant that answers questions on laytime commencement",
+      "status": "partial",
+      "max_retrieval_score": 0.3482,
+      "supporting_sources": [
+        "voyage_charter_rules.md"
+      ],
+      "evidence_snippet": "[Section 1. Notice of Readiness (NOR) and Laytime Commencement] Valid Notice of Readiness (NOR) may be tendered between 08:00 and 17:00 local port time Monday through Saturday. Lay",
+      "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.35, term coverage 33%)."
+    },
+    {
+      "claim_id": "claim_02",
+      "claim_text": "demurrage rates",
+      "status": "supported",
+      "max_retrieval_score": 0.5593,
+      "supporting_sources": [
+        "voyage_charter_rules.md"
+      ],
+      "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
+      "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.56, term coverage 100%)."
+    },
+    {
+      "claim_id": "claim_03",
+      "claim_text": "despatch discounts",
+      "status": "supported",
+      "max_retrieval_score": 0.3339,
+      "supporting_sources": [
+        "voyage_charter_rules.md"
+      ],
+      "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
+      "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.33, term coverage 50%)."
+    },
+    {
+      "claim_id": "claim_04",
+      "claim_text": "force majeure notice deadlines from our standard voyage charter handbook",
+      "status": "partial",
+      "max_retrieval_score": 0.6402,
+      "supporting_sources": [
+        "voyage_charter_rules.md"
+      ],
+      "evidence_snippet": "[Section 3. Force Majeure Notice Deadlines] Any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
+      "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.64, term coverage 44%)."
+    }
+  ],
+  "supported_count": 2,
+  "partial_count": 2,
+  "unsupported_count": 0,
+  "unsupported_ratio": 0.0,
+  "flagged_gaps": [],
+  "should_halt": false,
+  "halt_reason": null
+}

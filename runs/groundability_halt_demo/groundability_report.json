@@ -1,0 +1,52 @@
+{
+  "claims": [
+    {
+      "claim_id": "claim_01",
+      "claim_text": "I need an assistant that calculates personal state and federal payroll tax withholdings",
+      "status": "unsupported",
+      "max_retrieval_score": 0.2821,
+      "supporting_sources": [],
+      "evidence_snippet": "[Overview] brid and Remote Work Eligibility Shore personnel may work remotely up to 2 days per week after successfully completing their 90-day probationary period. All remote staff",
+      "rationale": "Retrieval score (0.28) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'I need an assistant that calculates personal state and federal payroll tax withholdings'."
+    },
+    {
+      "claim_id": "claim_02",
+      "claim_text": "provides live NASDAQ stock price trading alerts",
+      "status": "unsupported",
+      "max_retrieval_score": 0.0,
+      "supporting_sources": [],
+      "evidence_snippet": "[Overview] only permitted for accrued balances upon final termination or resignation. Shore employees with at least 4 years of continuous service may apply for up to 60 calendar da",
+      "rationale": "Retrieval score (0.00) and domain term coverage (0%) are below threshold (0.18). Documents do not cover 'provides live NASDAQ stock price trading alerts'."
+    },
+    {
+      "claim_id": "claim_03",
+      "claim_text": "drafts court litigation lawsuits against port authorities",
+      "status": "unsupported",
+      "max_retrieval_score": 0.2361,
+      "supporting_sources": [],
+      "evidence_snippet": "[Overview] he Compliance Portal within 5 business days and either declined or surrendered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employm",
+      "rationale": "Retrieval score (0.24) and domain term coverage (29%) are below threshold (0.18). Documents do not cover 'drafts court litigation lawsuits against port authorities'."
+    },
+    {
+      "claim_id": "claim_04",
+      "claim_text": "diagnoses occupational medical prescriptions",
+      "status": "unsupported",
+      "max_retrieval_score": 0.3004,
+      "supporting_sources": [],
+      "evidence_snippet": "[Overview] March 31 of the following year or they automatically expire. Section 2. Sick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid s",
+      "rationale": "Retrieval score (0.30) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'diagnoses occupational medical prescriptions'."
+    }
+  ],
+  "supported_count": 0,
+  "partial_count": 0,
+  "unsupported_count": 4,
+  "unsupported_ratio": 1.0,
+  "flagged_gaps": [
+    "I need an assistant that calculates personal state and federal payroll tax withholdings",
+    "provides live NASDAQ stock price trading alerts",
+    "drafts court litigation lawsuits against port authorities",
+    "diagnoses occupational medical prescriptions"
+  ],
+  "should_halt": true,
+  "halt_reason": "GROUNDABILITY HALT: 4/4 (100%) of the brief's capability claims are unsupported by the document folder (threshold: 65%). Unsupported gaps: I need an assistant that calculates personal state and federal payroll tax withholdings; provides live NASDAQ stock price trading alerts; drafts court litigation lawsuits against port authorities; diagnoses occupational medical prescriptions. Refusing to generate an agent that would hallucinate."
+}

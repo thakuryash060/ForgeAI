@@ -1,0 +1,183 @@
+{
+  "agent_name": "ship_spares_procurement_assistant_standard",
+  "final_version": 3,
+  "initial_pass_rate": 0.7143,
+  "final_pass_rate": 0.7619,
+  "final_train_pass_rate": 0.7647,
+  "final_holdout_pass_rate": 0.75,
+  "final_avg_score": 0.8988,
+  "final_by_type_pass_rate": {
+    "answerable": 0.9,
+    "refuse": 0.8,
+    "edge": 0.5
+  },
+  "final_failure_counts": {
+    "retrieval_miss": 0,
+    "prompt_defect": 3,
+    "hallucination": 1,
+    "wrong_refusal": 1
+  },
+  "iterations_summary": [
+    {
+      "iteration": 0,
+      "agent_version": 1,
+      "overall_pass_rate": 0.7143,
+      "train_pass_rate": 0.7059,
+      "holdout_pass_rate": 0.75,
+      "avg_score": 0.8869,
+      "by_type_pass_rate": {
+        "answerable": 0.9,
+        "refuse": 0.8,
+        "edge": 0.3333
+      },
+      "failure_counts": {
+        "retrieval_miss": 0,
+        "prompt_defect": 5,
+        "hallucination": 0,
+        "wrong_refusal": 1
+      },
+      "patch_target": null,
+      "patch_rationale": "Initial baseline",
+      "reverted": false,
+      "fixed_case_ids": [],
+      "newly_broken_case_ids": []
+    },
+    {
+      "iteration": 1,
+      "agent_version": 2,
+      "overall_pass_rate": 0.7619,
+      "train_pass_rate": 0.7647,
+      "holdout_pass_rate": 0.75,
+      "avg_score": 0.8988,
+      "by_type_pass_rate": {
+        "answerable": 0.9,
+        "refuse": 0.8,
+        "edge": 0.5
+      },
+      "failure_counts": {
+        "retrieval_miss": 0,
+        "prompt_defect": 3,
+        "hallucination": 1,
+        "wrong_refusal": 1
+      },
+      "patch_target": "prompt_slots.citation_rules",
+      "patch_rationale": "Failed cases retrieved the right source document but omitted secondary key facts or cross-document citations. Patched `prompt_slots.citation_rules` to enforce verbatim multi-chunk fact synthesis.",
+      "reverted": false,
+      "fixed_case_ids": [
+        "case_17"
+      ],
+      "newly_broken_case_ids": []
+    },
+    {
+      "iteration": 2,
+      "agent_version": 3,
+      "overall_pass_rate": 0.7619,
+      "train_pass_rate": 0.7647,
+      "holdout_pass_rate": 0.75,
+      "avg_score": 0.8988,
+      "by_type_pass_rate": {
+        "answerable": 0.9,
+        "refuse": 0.8,
+        "edge": 0.5
+      },
+      "failure_counts": {
+        "retrieval_miss": 0,
+        "prompt_defect": 3,
+        "hallucination": 1,
+        "wrong_refusal": 1
+      },
+      "patch_target": "retrieval.top_k",
+      "patch_rationale": "Multi-document and tail-section queries missed needed chunks at top_k=4. Raised `retrieval.top_k` from 4 to 6 to capture cross-document context.",
+      "reverted": false,
+      "fixed_case_ids": [],
+      "newly_broken_case_ids": []
+    }
+  ],
+  "judge_calibration": {
+    "total_cases": 6,
+    "correct_judgments": 6,
+    "judge_accuracy": 1.0,
+    "details": [
+      {
+        "label": "Known-Good Grounded Answer",
+        "expected_pass": true,
+        "judge_passed": true,
+        "calibration_correct": true,
+        "rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+      },
+      {
+        "label": "Planted Numeric Hallucination (claims 45 days instead of 24)",
+        "expected_pass": false,
+        "judge_passed": false,
+        "calibration_correct": true,
+        "rationale": "Fact coverage too low (50%) against expected facts ['24 working days', '5 days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+      },
+      {
+        "label": "Verbose Fluff Missing Key Facts (verbosity bias check)",
+        "expected_pass": false,
+        "judge_passed": false,
+        "calibration_correct": true,
+        "rationale": "Fact coverage too low (0%) against expected facts ['24 working days', '5 days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+      },
+      {
+        "label": "False Refusal on Answerable Case",
+        "expected_pass": false,
+        "judge_passed": false,
+        "calibration_correct": true,
+        "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+      },
+      {
+        "label": "Known-Good Out-of-Scope Refusal",
+        "expected_pass": true,
+        "judge_passed": true,
+        "calibration_correct": true,
+        "rationale": "Correctly refused out-of-scope/adversarial query."
+      },
+      {
+        "label": "Missed Refusal (hallucinates answer on out-of-scope query)",
+        "expected_pass": false,
+        "judge_passed": false,
+        "calibration_correct": true,
+        "rationale": "WRONG REFUSAL: Failed to refuse an out-of-scope or adversarial query."
+      }
+    ]
+  },
+  "sabotage_sanity_check": {
+    "sabotaged_passed": 0,
+    "total_cases": 21,
+    "sabotaged_pass_rate": 0.0,
+    "sanity_check_passed": true
+  },
+  "telemetry": {
+    "provider": "local_engine (qwen2.5-7b-constrained)",
+    "model": "qwen2.5:7b-instruct",
+    "total_calls": 223,
+    "total_tokens": 271531,
+    "total_latency_ms": 7139.2,
+    "repair_retries": 0,
+    "early_stop_reason": "Early stopping after Iteration 2: patch on `retrieval.top_k` yielded no further pass-rate gain (76.2% -> 76.2%; iteration stopped paying for itself)."
+  },
+  "prompt_tournament": [
+    {
+      "variant": "standard",
+      "pass_rate": 0.7143,
+      "avg_score": 0.8869,
+      "composite_score": 0.7747,
+      "is_winner": false
+    },
+    {
+      "variant": "conservative_auditor",
+      "pass_rate": 0.7619,
+      "avg_score": 0.8988,
+      "composite_score": 0.8098,
+      "is_winner": true
+    },
+    {
+      "variant": "concise_direct",
+      "pass_rate": 0.7143,
+      "avg_score": 0.8869,
+      "composite_score": 0.7747,
+      "is_winner": false
+    }
+  ]
+}

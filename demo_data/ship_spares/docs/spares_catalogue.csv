@@ -1,0 +1,13 @@
+part_number,part_name,subsystem,unit_price_usd,stock_qty,min_order_qty,lead_time_days,supplier_code,criticality_class
+SP-1001,Main Fuel Injection Pump,Main Engine,1450,4,1,7,SUP-NORD,Class-A
+SP-1002,High-Pressure Turbocharger Cartridge,Main Engine,4800,2,1,14,SUP-NORD,Class-A
+SP-1003,Cylinder Liner Overhaul Assembly,Main Engine,3200,3,1,10,SUP-NORD,Class-A
+SP-2004,Auxiliary Sea-Water Cooling Valve DN150,Cooling System,620,9,2,5,SUP-BALTIC,Class-B
+SP-2005,Bilge Ballast Centrifugal Pump Impeller,Ballast System,890,5,1,6,SUP-BALTIC,Class-A
+SP-2006,Duplex Lube Oil Filter Element Pack,Lubrication,240,22,4,3,SUP-BALTIC,Class-C
+SP-3009,Cylinder Head Viton Liner Seal Kit,Seals & Gaskets,310,15,2,3,SUP-AEGEAN,Class-B
+SP-3010,Stern Tube Mechanical Shaft Seal 280mm,Propulsion,2750,2,1,9,SUP-AEGEAN,Class-A
+SP-3011,Exhaust Manifold Expansion Bellows,Exhaust System,540,7,2,4,SUP-AEGEAN,Class-B
+SP-4015,X-Band Marine Radar Magnetron Transceiver,Navigation Bridge,1950,3,1,8,SUP-NORD,Class-A
+SP-4016,Hydraulic Anchor Windlass Brake Lining Set,Deck Machinery,430,11,2,5,SUP-BALTIC,Class-B
+SP-4017,Emergency Generator AVR Voltage Regulator,Electrical Power,1120,4,1,6,SUP-AEGEAN,Class-A

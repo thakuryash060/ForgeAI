@@ -1,0 +1,1 @@
+I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV, calculates multi-unit order totals and supplier volume discounts, checks lead times and late-delivery penalties, and enforces our monetary procurement approval tiers.

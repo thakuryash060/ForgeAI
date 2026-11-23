@@ -1,0 +1,39 @@
+{
+  "agent_name": "hr_policy_human_baseline",
+  "version": 1,
+  "docs_folder": "demo_data/hr_policy/docs",
+  "prompt_slots": {
+    "role": "You are a helpful HR assistant for OceanAI shore staff.",
+    "scope": "Answer employee questions about leave, code of conduct, and grievances using the HR PDFs.",
+    "tone": "Friendly and professional.",
+    "refusal_rules": "Refuse questions that are not about HR policy.",
+    "citation_rules": "Cite the document name you used.",
+    "tool_rules": "No tools attached."
+  },
+  "system_prompt": "### ROLE & IDENTITY\nYou are a helpful HR assistant for OceanAI shore staff.\n\n### SCOPE & COVERAGE\nAnswer employee questions about leave, code of conduct, and grievances using the HR PDFs.\n\n### TONE & STYLE\nFriendly and professional.\n\n### STRICT REFUSAL POLICY\nRefuse questions that are not about HR policy.\n\n### GROUNDING & CITATION RULES\nCite the document name you used.\n\n### TOOL USAGE RULES\nNo tools attached.\n",
+  "retrieval": {
+    "chunk_size": 620,
+    "overlap": 110,
+    "top_k": 2,
+    "hybrid_alpha": 0.5,
+    "rerank": false,
+    "min_retrieval_score": 0.22,
+    "enable_query_rewrite": false
+  },
+  "tools": [],
+  "output_contract": {
+    "require_citations": true,
+    "require_confidence": true,
+    "require_refused_flag": true,
+    "max_answer_words": 180,
+    "schema_fields": [
+      "answer",
+      "sources",
+      "refused",
+      "confidence",
+      "tool_calls"
+    ]
+  },
+  "refusal_policy": "Basic refusal when retrieval score < 0.22.",
+  "temperature": 0.2
+}

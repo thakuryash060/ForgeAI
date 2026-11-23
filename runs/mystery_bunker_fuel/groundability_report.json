@@ -1,0 +1,44 @@
+{
+  "claims": [
+    {
+      "claim_id": "claim_01",
+      "claim_text": "Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits",
+      "status": "supported",
+      "max_retrieval_score": 0.3981,
+      "supporting_sources": [
+        "bunker_quality_protocol.txt"
+      ],
+      "evidence_snippet": "Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Ma",
+      "rationale": "Directly supported by bunker_quality_protocol.txt (retrieval score 0.40, term coverage 45%)."
+    },
+    {
+      "claim_id": "claim_02",
+      "claim_text": "drip sample retention durations",
+      "status": "supported",
+      "max_retrieval_score": 0.5115,
+      "supporting_sources": [
+        "bunker_quality_protocol.txt"
+      ],
+      "evidence_snippet": "Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Ma",
+      "rationale": "Directly supported by bunker_quality_protocol.txt (retrieval score 0.51, term coverage 75%)."
+    },
+    {
+      "claim_id": "claim_03",
+      "claim_text": "port fuel grade prices from our bunker table",
+      "status": "supported",
+      "max_retrieval_score": 0.3927,
+      "supporting_sources": [
+        "port_bunker_prices.csv"
+      ],
+      "evidence_snippet": "Table port_bunker_prices.csv Row 4 -> port_code: NLRTM | port_name: Rotterdam | fuel_grade: LSMGO | price_per_mt_usd: 760 | max_sulfur_pct: 0.1",
+      "rationale": "Directly supported by port_bunker_prices.csv (retrieval score 0.39, term coverage 83%)."
+    }
+  ],
+  "supported_count": 3,
+  "partial_count": 0,
+  "unsupported_count": 0,
+  "unsupported_ratio": 0.0,
+  "flagged_gaps": [],
+  "should_halt": false,
+  "halt_reason": null
+}

@@ -1,0 +1,80 @@
+{
+  "folder_path": "demo_data/mystery_bunker_fuel/docs",
+  "folder_hash": "a04428957cf06c4e",
+  "total_docs": 2,
+  "total_chunks": 5,
+  "total_chars": 1022,
+  "avg_doc_chars": 511.0,
+  "has_csv_tables": true,
+  "table_heavy_ratio": 0.5,
+  "all_topics": [
+    "sulfur",
+    "marpol",
+    "exceed",
+    "percent",
+    "drip",
+    "annex",
+    "limits",
+    "fuel",
+    "port code",
+    "port name",
+    "fuel grade",
+    "price per mt usd",
+    "max sulfur pct",
+    "bunker",
+    "prices",
+    "sgsin"
+  ],
+  "documents": [
+    {
+      "doc_name": "bunker_quality_protocol.txt",
+      "doc_type": "txt",
+      "title": "Bunker Quality Protocol",
+      "summary": "Document covering sulfur, marpol, exceed, percent. Preview: Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10...",
+      "top_topics": [
+        "sulfur",
+        "marpol",
+        "exceed",
+        "percent",
+        "drip",
+        "annex",
+        "limits",
+        "fuel"
+      ],
+      "headings": [],
+      "csv_columns": [],
+      "chunk_count": 1,
+      "total_chars": 450,
+      "is_table_heavy": false
+    },
+    {
+      "doc_name": "port_bunker_prices.csv",
+      "doc_type": "csv",
+      "title": "CSV Columns: port_code, port_name, fuel_grade, price_per_mt_usd, max_sulfur_pct",
+      "summary": "Tabular catalogue/dataset with 4 rows and columns: port_code, port_name, fuel_grade, price_per_mt_usd, max_sulfur_pct.",
+      "top_topics": [
+        "port code",
+        "port name",
+        "fuel grade",
+        "price per mt usd",
+        "max sulfur pct",
+        "bunker",
+        "prices",
+        "sgsin"
+      ],
+      "headings": [
+        "CSV Columns: port_code, port_name, fuel_grade, price_per_mt_usd, max_sulfur_pct"
+      ],
+      "csv_columns": [
+        "port_code",
+        "port_name",
+        "fuel_grade",
+        "price_per_mt_usd",
+        "max_sulfur_pct"
+      ],
+      "chunk_count": 4,
+      "total_chars": 572,
+      "is_table_heavy": true
+    }
+  ]
+}

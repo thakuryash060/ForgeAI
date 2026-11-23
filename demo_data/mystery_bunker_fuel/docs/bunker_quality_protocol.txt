@@ -1,0 +1,5 @@
+Section 1. MARPOL Annex VI Sulfur Limits
+Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10 percent sulfur.
+
+Section 2. MARPOL Drip Sample Retention
+Continuous drip samples taken at the receiving vessel manifold must be sealed, signed by the Chief Engineer, and retained onboard for a minimum of 12 months from delivery.

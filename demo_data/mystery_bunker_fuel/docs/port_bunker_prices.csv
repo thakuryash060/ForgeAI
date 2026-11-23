@@ -1,0 +1,5 @@
+port_code,port_name,fuel_grade,price_per_mt_usd,max_sulfur_pct
+SGSIN,Singapore,VLSFO,615,0.50
+SGSIN,Singapore,LSMGO,790,0.10
+NLRTM,Rotterdam,VLSFO,585,0.50
+NLRTM,Rotterdam,LSMGO,760,0.10
