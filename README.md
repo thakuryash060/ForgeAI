@@ -2,6 +2,9 @@
 
 **OceanAI Jr. GenAI Engineer Campus Recruitment Assignment**
 
+🌐 **Live Hosted Web UI (Streamlit Community Cloud):** **[https://forgeai-oceanai-yashthakur.streamlit.app](https://forgeai-oceanai-yashthakur.streamlit.app)**  
+📦 **GitHub Repository:** **[https://github.com/thakuryash060/ForgeAI](https://github.com/thakuryash060/ForgeAI)**
+
 ForgeAI is an autonomous agent-engineering factory. Given a **one-paragraph natural language brief** and a **folder of raw documents** (`.pdf`, `.csv`, `.txt`, `.md`), ForgeAI interviews the requester (or runs 100% unattended), audits claim groundability against the corpus, compiles a declarative agent definition, auto-generates a 20+ case evaluation benchmark from the documents, scores every response with a calibrated hybrid judge, and runs a bounded **3-iteration Critic–Optimizer self-improvement loop** using typed, reversible patches.
 
 ---
