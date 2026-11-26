@@ -81,6 +81,9 @@ def evaluate_human_baseline(
     eval_set: EvalSet,
     corpus: IngestedCorpus,
     llm: LLMClient,
+    factory_results: Optional[List[Any]] = None,
+    factory_pass_rate: Optional[float] = None,
+    factory_avg_score: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Stretch Goal 4: Factory vs. Hand-Written Human Baseline.
@@ -88,7 +91,14 @@ def evaluate_human_baseline(
     where the factory beats the human baseline and where it loses.
     """
     h_results, h_metrics = evaluate_agent_on_evalset(human_agent_def, eval_set, corpus, llm)
-    f_results, f_metrics = evaluate_agent_on_evalset(factory_agent_def, eval_set, corpus, llm)
+    if factory_results is not None and factory_pass_rate is not None and factory_avg_score is not None:
+        f_results = factory_results
+        f_pass_rate = factory_pass_rate
+        f_avg_score = factory_avg_score
+    else:
+        f_results, f_metrics = evaluate_agent_on_evalset(factory_agent_def, eval_set, corpus, llm)
+        f_pass_rate = f_metrics["overall_pass_rate"]
+        f_avg_score = f_metrics["avg_score"]
 
     h_pass_ids = {r.case_id for r in h_results if r.passed}
     f_pass_ids = {r.case_id for r in f_results if r.passed}
@@ -102,11 +112,11 @@ def evaluate_human_baseline(
         "provider": llm.telemetry.active_provider,
         "model": llm.telemetry.active_model,
         "human_pass_rate": h_metrics["overall_pass_rate"],
-        "factory_pass_rate": f_metrics["overall_pass_rate"],
-        "delta_pass_rate": round(f_metrics["overall_pass_rate"] - h_metrics["overall_pass_rate"], 4),
+        "factory_pass_rate": f_pass_rate,
+        "delta_pass_rate": round(f_pass_rate - h_metrics["overall_pass_rate"], 4),
         "human_avg_score": h_metrics["avg_score"],
-        "factory_avg_score": f_metrics["avg_score"],
-        "delta_avg_score": round(f_metrics["avg_score"] - h_metrics["avg_score"], 4),
+        "factory_avg_score": f_avg_score,
+        "delta_avg_score": round(f_avg_score - h_metrics["avg_score"], 4),
         "factory_wins_on": factory_wins,
         "human_wins_on": human_wins,
     }
@@ -474,6 +484,9 @@ def run_forge_pipeline(
             eval_set=eval_set,
             corpus=corpus,
             llm=llm,
+            factory_results=iterations[-1].judge_results,
+            factory_pass_rate=iterations[-1].overall_pass_rate,
+            factory_avg_score=iterations[-1].avg_score,
         )
 
     loop_summary["pipeline_wall_clock_seconds"] = round(time.perf_counter() - pipeline_start, 2)

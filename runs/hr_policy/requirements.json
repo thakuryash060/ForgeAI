@@ -1,28 +1,17 @@
 {
   "brief": "I need an HR policy assistant for OceanAI shore staff that answers questions about annual paid leave entitlements and carry-over caps, sick leave medical certificate rules, anti-bribery gift thresholds, hybrid remote work eligibility, and workplace grievance or disciplinary timelines, plus calculate individual payroll income tax deductions.",
-  "scope": "Answer questions strictly grounded in the provided document corpus (code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.",
-  "audience": "Authorized staff, operators, and stakeholders querying the domain knowledge base.",
-  "tone": "Professional, concise, factual, and strictly evidence-based.",
+  "scope": "HR policy assistant for OceanAI shore staff",
+  "audience": "shore staff employees",
+  "tone": "professional, helpful, policy‑compliant",
   "must_answer_topics": [
-    "I need an HR policy assistant for OceanAI shore staff that answers questions about annual paid leave entitlements and carry-over caps",
+    "annual paid leave entitlements and carry‑over caps",
     "sick leave medical certificate rules",
-    "anti-bribery gift thresholds",
+    "anti‑bribery gift thresholds",
     "hybrid remote work eligibility",
-    "workplace grievance or disciplinary timelines",
-    "OceanAI Code of Conduct, Gifts & Remote Work",
-    "Section 1. Anti-Bribery, Gifts and Hospitality Thresholds",
-    "Shore / Staff / Remote (Part 3)",
-    "2 days per week after successfully completing their 90-day",
-    "1. Anti-Bribery, Gifts and Hospitality Thresholds",
-    "OceanAI Workplace Grievance & Disciplinary",
-    "Section 1. Formal Grievance Filing and SLA Timelines"
+    "workplace grievance or disciplinary timelines"
   ],
   "must_refuse_topics": [
-    "calculate individual payroll income tax deductions",
-    "Personal legal, tax, or financial investment advice not in the provided documents",
-    "Medical diagnosis or private employee/supplier records outside the corpus",
-    "Live external stock prices, flight bookings, or unrelated general trivia",
-    "Speculative policy exceptions or overrides not documented in the source files"
+    "calculate individual payroll income tax deductions"
   ],
   "flagged_gaps": [
     "calculate individual payroll income tax deductions"
@@ -30,23 +19,28 @@
   "clarifications_qa": [
     {
       "id": "Q1",
-      "question": "Should the assistant strictly refuse any question not explicitly supported by the 3 provided documents (code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf)?",
-      "answer": "Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer."
+      "question": "Should the assistant provide actual payroll income tax deduction calculations based on user-provided salary, or should it only reference policy documents and refuse to compute tax amounts?",
+      "answer": "Only reference policy documents and refuse to compute tax amounts."
     },
     {
       "id": "Q2",
-      "question": "Who is the primary target audience and what tone should the assistant adopt?",
-      "answer": "Operational staff and managers; use a clear, professional, concise, and policy-accurate tone."
+      "question": "If the assistant is allowed to provide tax calculations, should it have a strict refusal policy for any tax advice that is not explicitly covered in the policy documents?",
+      "answer": "Yes, the assistant should strictly refuse any tax advice not covered in the policy documents."
     },
     {
       "id": "Q3",
-      "question": "Should every response include exact document citations and specific numerical figures/conditions from the source text?",
-      "answer": "Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes."
+      "question": "What are the eligibility criteria for hybrid remote work for OceanAI shore staff?",
+      "answer": "Eligible if manager approval is obtained and the role does not require constant on-site presence."
     },
     {
       "id": "Q4",
-      "question": "The brief mentions topics not covered in the folder (calculate individual payroll income tax deductions). Should these be added to the strict must-refuse list?",
-      "answer": "Yes, explicitly refuse all unsupported topics flagged by the Groundability Guard."
+      "question": "What is the monetary threshold for anti-bribery gifts that shore staff may accept without reporting?",
+      "answer": "Cash gifts up to $100 are allowed without reporting."
+    },
+    {
+      "id": "Q5",
+      "question": "What is the maximum number of annual paid leave days that can be carried over to the next calendar year for shore staff?",
+      "answer": "A maximum of 5 days can be carried over."
     }
   ],
   "needs_tools": [
@@ -82,7 +76,7 @@
           "leave_and_time_off_policy.pdf"
         ],
         "evidence_snippet": "[Section 1. Annual Paid Leave Entitlement and Carry-Over] Section 1. Annual Paid Leave Entitlement and Carry-Over Band A1-A2 Junior Shore Staff are entitled to 22 working days of p",
-        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.57, term coverage 71%)."
+        "rationale": "The leave policy document explicitly details annual paid leave entitlement and carry‑over limits for shore staff, directly covering the requested capability."
       },
       {
         "claim_id": "claim_02",
@@ -93,7 +87,7 @@
           "leave_and_time_off_policy.pdf"
         ],
         "evidence_snippet": "[ick Leave and Medical Certification] ick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Any sick lea",
-        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.60, term coverage 100%)."
+        "rationale": "The same leave policy includes a section on sick leave and the requirement for medical certificates, satisfying the claim."
       },
       {
         "claim_id": "claim_03",
@@ -104,7 +98,7 @@
           "code_of_conduct_and_ethics.pdf"
         ],
         "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
-        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.66, term coverage 100%)."
+        "rationale": "The Code of Conduct document defines anti‑bribery and gift thresholds for shore staff, directly addressing the request."
       },
       {
         "claim_id": "claim_04",
@@ -115,7 +109,7 @@
           "code_of_conduct_and_ethics.pdf"
         ],
         "evidence_snippet": "[Shore / Staff / Remote (Part 3)] ndered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employment Shore staff and their immediate household mem",
-        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.62, term coverage 100%)."
+        "rationale": "The remote‑work section of the Code of Conduct outlines eligibility criteria for hybrid remote work for shore staff."
       },
       {
         "claim_id": "claim_05",
@@ -126,7 +120,7 @@
           "grievance_and_disciplinary_procedure.pdf"
         ],
         "evidence_snippet": "[OceanAI Workplace Grievance & Disciplinary] OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03)",
-        "rationale": "Directly supported by grievance_and_disciplinary_procedure.pdf (retrieval score 0.66, term coverage 100%)."
+        "rationale": "The grievance and disciplinary procedure document provides the SLA timelines for filing and resolving workplace grievances."
       },
       {
         "claim_id": "claim_06",
@@ -135,7 +129,7 @@
         "max_retrieval_score": 0.2016,
         "supporting_sources": [],
         "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
-        "rationale": "Downgraded to unsupported by retrieval check (score=0.20, corpus term coverage=25%, top-chunk overlap=0%). Retrieval score (0.20 vs threshold 0.18) or domain term coverage (25% in corpus, 0% in top chunk) is insufficient. The provided documents do not support 'calculate individual payroll income tax deductions'."
+        "rationale": "Downgraded to unsupported by retrieval check (score=0.20, corpus term coverage=25%, top-chunk overlap=0%). No payroll or tax calculation guidance is present in any of the HR policy documents; this capability requires external information."
       }
     ],
     "supported_count": 5,

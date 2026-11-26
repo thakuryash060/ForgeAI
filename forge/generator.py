@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from forge.ingest import IngestedCorpus
 from forge.llm import LLMClient, load_prompt_template
@@ -175,10 +176,21 @@ def generate_agent_definition(
         return build_prompt_slots_for_variant(reqs, corpus, verified_tools, style_variant=style_variant)
 
     prompt_tmpl = load_prompt_template("agent_generator.txt")
+    compact_reqs = json.dumps(reqs.model_dump(exclude={"groundability", "clarifying_questions"}))
+    compact_profile = json.dumps(
+        {
+            "total_docs": corpus.profile.total_docs,
+            "has_csv_tables": corpus.profile.has_csv_tables,
+            "documents": [
+                {"doc_name": d.doc_name, "doc_type": d.doc_type, "title": d.title, "topics": d.top_topics[:5]}
+                for d in corpus.profile.documents
+            ],
+        }
+    )
     prompt = prompt_tmpl.format(
         style_variant=style_variant,
-        requirements_json=reqs.model_dump_json(),
-        corpus_profile=corpus.profile.model_dump_json(),
+        requirements_json=compact_reqs,
+        corpus_profile=compact_profile,
     )
 
     slots = llm.generate(

@@ -380,6 +380,9 @@ def run_human_labeled_judge_benchmark(llm: Optional[LLMClient] = None) -> Dict[s
     }
 
 
+_CALIBRATION_CACHE: Dict[Tuple[bool, str, str], Dict[str, Any]] = {}
+
+
 def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     """
     Phase 7 Differentiator:
@@ -388,6 +391,9 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
        agreement accuracy, precision, and recall against human annotations.
     """
     active_llm = llm or LLMClient(offline=True)
+    cache_key = (active_llm.offline, active_llm.telemetry.active_provider, active_llm.judge_model)
+    if not active_llm.offline and cache_key in _CALIBRATION_CACHE:
+        return _CALIBRATION_CACHE[cache_key]
 
     dummy_chunk = DocumentChunk(
         chunk_id="policy.pdf#chunk_0",
@@ -535,7 +541,7 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     combined_total = len(calibration_suite) + human_bench.get("total_human_labeled_cases", 0)
     combined_acc = round(combined_correct / max(1, combined_total), 4)
 
-    return {
+    result = {
         "total_cases": combined_total,
         "correct_judgments": combined_correct,
         "judge_accuracy": combined_acc,
@@ -543,3 +549,6 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
         "human_labeled_benchmark": human_bench,
         "details": details,
     }
+    if not active_llm.offline:
+        _CALIBRATION_CACHE[cache_key] = result
+    return result

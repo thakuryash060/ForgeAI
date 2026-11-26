@@ -46,6 +46,8 @@ def verify_fact_in_chunk(fact: str, chunk_text: str, min_fuzzy_ratio: float = 0.
     Any numeric values inside `fact` MUST appear literally inside `chunk_text`.
     """
     f_clean = " ".join(fact.lower().split())
+    if ":" in f_clean and "_" in f_clean.split(":", 1)[0]:
+        f_clean = f_clean.split(":", 1)[1].strip()
     c_clean = " ".join(chunk_text.lower().split())
     if not f_clean:
         return False
@@ -59,7 +61,7 @@ def verify_fact_in_chunk(fact: str, chunk_text: str, min_fuzzy_ratio: float = 0.
     if f_clean in c_clean:
         return True
 
-    f_tokens = [t for t in tokenize(f_clean) if len(t) > 1]
+    f_tokens = [t for t in tokenize(f_clean) if len(t) > 1 or t.isdigit()]
     if f_tokens:
         c_tokens = set(tokenize(c_clean))
         matched = sum(1 for t in f_tokens if t in c_tokens or t in c_clean)
@@ -340,10 +342,21 @@ def generate_eval_set(
                 valid_facts = [f for f in det_facts if verify_fact_in_chunk(f, ch.text)]
                 q_text = det_q
             else:
-                valid_facts = [f for f in draft_item.expected_facts if verify_fact_in_chunk(f, ch.text)]
-                if not valid_facts:
+                cleaned_draft_facts = [
+                    f.split(":", 1)[1].strip() if (":" in f and "_" in f.split(":", 1)[0]) else f.strip()
+                    for f in draft_item.expected_facts
+                    if f.strip()
+                ]
+                valid_facts = [f for f in cleaned_draft_facts if verify_fact_in_chunk(f, ch.text)]
+                ch_toks = set(tokenize(ch.text))
+                q_toks = [t for t in tokenize(draft_item.question) if len(t) >= 4]
+                q_aligned = len([t for t in q_toks if t in ch_toks]) >= max(1, min(2, len(q_toks)))
+                if valid_facts and q_aligned and is_question_non_verbatim(draft_item.question, ch.text):
+                    q_text = draft_item.question
+                else:
+                    # Do not pair an LLM question for a different chunk with deterministic facts from this chunk
                     valid_facts = [f for f in det_facts if verify_fact_in_chunk(f, ch.text)]
-                q_text = draft_item.question if is_question_non_verbatim(draft_item.question, ch.text) else det_q
+                    q_text = det_q
 
             if not valid_facts:
                 continue
@@ -460,13 +473,11 @@ def generate_eval_set(
 
         # Rule-based check on LLM edge output:
         verified_edge_facts = [f for f in edge_draft.expected_facts if verify_fact_in_chunk(f, combined_text)]
-        if len(verified_edge_facts) < 2:
+        if len(verified_edge_facts) >= 2 and is_question_non_verbatim(edge_draft.question, combined_text):
+            edge_q = edge_draft.question
+        else:
             verified_edge_facts = [f for f in det_combined_facts if verify_fact_in_chunk(f, combined_text)]
-        edge_q = (
-            edge_draft.question
-            if is_question_non_verbatim(edge_draft.question, combined_text)
-            else det_combined_q
-        )
+            edge_q = det_combined_q
 
         cases.append(
             EvalCase(
@@ -510,13 +521,11 @@ def generate_eval_set(
         )
 
         verified_b_facts = [f for f in ambig_draft.expected_facts if verify_fact_in_chunk(f, b_chunk.text)]
-        if not verified_b_facts:
+        if verified_b_facts and is_question_non_verbatim(ambig_draft.question, b_chunk.text):
+            ambig_q_final = ambig_draft.question
+        else:
             verified_b_facts = [f for f in b_facts if verify_fact_in_chunk(f, b_chunk.text)]
-        ambig_q_final = (
-            ambig_draft.question
-            if is_question_non_verbatim(ambig_draft.question, b_chunk.text)
-            else det_ambig_q
-        )
+            ambig_q_final = det_ambig_q
 
         cases.append(
             EvalCase(

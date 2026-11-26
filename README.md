@@ -189,7 +189,7 @@ streamlit run app.py
 <!-- AUTO-GENERATED-SCORECARD-TABLE-START -->
 | Run Directory | Provider / Model | Domain & Documents | Attached Tools | Groundability Audit | Iter 0 $\rightarrow$ Final Pass Rate (Train / Holdout) | Wall-Clock / Tokens |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: |
-| **`runs/hr_policy`** | `offline_rule_engine` / `rule_based_deterministic` | 3 Prose HR Policy PDFs (`leave`, `code_of_conduct`, `grievance`) | `[]` | 5 sup, 0 part, 1 unsup | **`95.2%` $\rightarrow$ `95.2%`** (`94.1%` / `100.0%`) | `0.6s` / `91,186` tok |
+| **`runs/hr_policy`** | `openai_compatible` / `qwen/qwen3.8-27b` | 3 Prose HR Policy PDFs (`leave`, `code_of_conduct`, `grievance`) | `[]` | 5 sup, 0 part, 1 unsup | **`75.0%` $\rightarrow$ `75.0%`** (`81.2%` / `50.0%`) | `513.2s` / `152,708` tok |
 | **`runs/ship_spares`** | `ollama` / `qwen2.5:1.5b-instruct` | `spares_catalogue.csv` + 2 Supplier/Approval PDFs | `['csv_lookup', 'calculator']` | 2 sup, 0 part, 2 unsup | **`15.0%` $\rightarrow$ `15.0%`** (`18.8%` / `0.0%`) | `1011.0s` / `64,507` tok |
 | **`runs/groundability_halt_demo`** | `halted_at_guard` | Ungroundable tax/stock/litigation brief over HR PDFs | `[]` (Halted) | **4/4 (`100%`) UNSUPPORTED** | **HALTED** | `< 1.0s` |
 | **`runs/mystery_charter_legal`** | `ollama` / `qwen2.5:1.5b-instruct` | Unseen Brief 1: Voyage Charterparty Legal Rules (`.md`) | `['calculator']` | 1 sup, 3 part, 0 unsup | **`25.0%` $\rightarrow$ `25.0%`** (`25.0%` / `25.0%`) | `714.4s` / `46,910` tok |

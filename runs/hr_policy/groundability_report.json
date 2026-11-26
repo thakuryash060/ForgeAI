@@ -9,7 +9,7 @@
         "leave_and_time_off_policy.pdf"
       ],
       "evidence_snippet": "[Section 1. Annual Paid Leave Entitlement and Carry-Over] Section 1. Annual Paid Leave Entitlement and Carry-Over Band A1-A2 Junior Shore Staff are entitled to 22 working days of p",
-      "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.57, term coverage 71%)."
+      "rationale": "The leave policy document explicitly details annual paid leave entitlement and carry‑over limits for shore staff, directly covering the requested capability."
     },
     {
       "claim_id": "claim_02",
@@ -20,7 +20,7 @@
         "leave_and_time_off_policy.pdf"
       ],
       "evidence_snippet": "[ick Leave and Medical Certification] ick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Any sick lea",
-      "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.60, term coverage 100%)."
+      "rationale": "The same leave policy includes a section on sick leave and the requirement for medical certificates, satisfying the claim."
     },
     {
       "claim_id": "claim_03",
@@ -31,7 +31,7 @@
         "code_of_conduct_and_ethics.pdf"
       ],
       "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
-      "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.66, term coverage 100%)."
+      "rationale": "The Code of Conduct document defines anti‑bribery and gift thresholds for shore staff, directly addressing the request."
     },
     {
       "claim_id": "claim_04",
@@ -42,7 +42,7 @@
         "code_of_conduct_and_ethics.pdf"
       ],
       "evidence_snippet": "[Shore / Staff / Remote (Part 3)] ndered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employment Shore staff and their immediate household mem",
-      "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.62, term coverage 100%)."
+      "rationale": "The remote‑work section of the Code of Conduct outlines eligibility criteria for hybrid remote work for shore staff."
     },
     {
       "claim_id": "claim_05",
@@ -53,7 +53,7 @@
         "grievance_and_disciplinary_procedure.pdf"
       ],
       "evidence_snippet": "[OceanAI Workplace Grievance & Disciplinary] OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03)",
-      "rationale": "Directly supported by grievance_and_disciplinary_procedure.pdf (retrieval score 0.66, term coverage 100%)."
+      "rationale": "The grievance and disciplinary procedure document provides the SLA timelines for filing and resolving workplace grievances."
     },
     {
       "claim_id": "claim_06",
@@ -62,7 +62,7 @@
       "max_retrieval_score": 0.2016,
       "supporting_sources": [],
       "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
-      "rationale": "Downgraded to unsupported by retrieval check (score=0.20, corpus term coverage=25%, top-chunk overlap=0%). Retrieval score (0.20 vs threshold 0.18) or domain term coverage (25% in corpus, 0% in top chunk) is insufficient. The provided documents do not support 'calculate individual payroll income tax deductions'."
+      "rationale": "Downgraded to unsupported by retrieval check (score=0.20, corpus term coverage=25%, top-chunk overlap=0%). No payroll or tax calculation guidance is present in any of the HR policy documents; this capability requires external information."
     }
   ],
   "supported_count": 5,

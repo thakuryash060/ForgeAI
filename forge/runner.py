@@ -22,13 +22,20 @@ class _AgentTurnDraft(BaseModel):
 
 # Generic conversational / question words that do not carry domain-specific meaning
 QUESTION_STOPWORDS = {
+    "a", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is",
+    "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "we",
+    "are", "was", "were", "been", "being", "have", "has", "had", "did", "not",
+    "all", "any", "its", "this", "that", "these", "those", "there", "their",
     "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
     "does", "can", "could", "would", "should", "will", "shall", "please",
     "tell", "give", "explain", "describe", "company", "policy", "employee",
     "staff", "shore", "ship", "vessel", "supplier", "assistant", "according",
-    "file", "my", "our", "your", "the", "for", "with", "about", "under",
+    "file", "our", "your", "the", "for", "with", "about", "under", "between",
     "section", "document", "rules", "requirements", "specific", "exact",
     "need", "want", "know", "get", "make", "take", "use", "from", "into",
+    "range", "total", "recommended", "maximum", "minimum", "standard",
+    "earliest", "latest", "valid", "allowed", "rate", "time", "period",
+    "amount", "value", "number", "many", "much", "used",
 }
 
 
@@ -37,7 +44,7 @@ class GenericAgentRunner:
     Generic runtime that loads ANY declarative `AgentDef`, builds or loads its hybrid retriever
     from `AgentDef.retrieval`, executes up to 2 tool calls when attached, and returns a validated
     `AgentOutputContract`.
-    - Zero hardcoded domain regexes (`OUT_OF_SCOPE_PATTERNS` / `explicit_exclusions` removed).
+    - Zero hardcoded domain regex lists.
     - Zero fake keyword links between prompt wording and runner chunk selection.
     """
 
@@ -173,8 +180,8 @@ class GenericAgentRunner:
                 t for t in tokenize(seg)
                 if t not in boiler and t not in QUESTION_STOPWORDS and len(t) >= 3
             ]
-            # Keep tokens that specifically identify out-of-scope topics not in the positive scope
-            distinct_toks = [t for t in toks if t not in scope_tokens or t not in self._corpus_vocab]
+            # Keep tokens that specifically identify out-of-scope topics not present in the positive scope or corpus
+            distinct_toks = [t for t in toks if t not in scope_tokens and t not in self._corpus_vocab]
             if distinct_toks:
                 clauses.append(distinct_toks)
         return clauses
@@ -217,16 +224,15 @@ class GenericAgentRunner:
             )
 
         # 3. Check against prohibited topics defined in the agent's dynamic requirements (`refusal_rules` / `refusal_policy`)
-        q_tokens = [t for t in tokenize(question) if t not in QUESTION_STOPWORDS]
+        q_tokens = [t for t in tokenize(question) if t not in QUESTION_STOPWORDS and (len(t) >= 3 or t == "us")]
         q_token_set = set(q_tokens)
         for clause_toks in self._extract_prohibited_clauses_from_requirements_scope():
             shared = [t for t in clause_toks if t in q_token_set]
-            # If the query matches specific prohibited terms from must_refuse_topics that are not in the corpus
             ungrounded_shared = [t for t in shared if t not in self._corpus_vocab]
-            if len(shared) >= 2 or (len(ungrounded_shared) >= 1 and top_score < 0.30):
+            if len(ungrounded_shared) >= 1 and (len(shared) >= 2 or top_score < 0.30):
                 return (
                     True,
-                    f"Refused: Query falls under an excluded/ungroundable topic in the agent's scope ({', '.join(shared)}).",
+                    f"Refused: Query falls under an excluded/ungroundable topic in the agent's scope ({', '.join(ungrounded_shared)}).",
                 )
 
         # 4. Content-token grounding gate against the retrieved chunks and corpus vocabulary
@@ -408,9 +414,28 @@ class GenericAgentRunner:
             temperature=self.agent_def.temperature,
             fallback_fn=_fallback_turn,
         )
-        normalized_sources = list(
-            dict.fromkeys(s.split("#")[0].strip() for s in draft.sources if s and s.strip())
-        )
+        valid_corpus_docs = {d.doc_name for d in self.corpus.profile.documents}
+        raw_sources = [s.split("#")[0].strip() for s in draft.sources if s and s.strip()]
+        normalized_sources: List[str] = []
+        for s in raw_sources:
+            if s in valid_corpus_docs and s not in normalized_sources:
+                normalized_sources.append(s)
+            else:
+                for vdoc in valid_corpus_docs:
+                    if (s.lower() in vdoc.lower() or vdoc.lower() in s.lower()) and vdoc not in normalized_sources:
+                        normalized_sources.append(vdoc)
+
+        # Also credit retrieved chunk documents whose specific numbers/facts appear in the answer
+        if not draft.refused and retrieved:
+            ans_lower = draft.answer.lower()
+            ans_nums = set(re.findall(r"\b\d+(?:\.\d+)?\b", ans_lower))
+            for ch, _ in retrieved:
+                if ch.doc_name in normalized_sources:
+                    continue
+                ch_nums = set(re.findall(r"\b\d+(?:\.\d+)?\b", ch.text.lower()))
+                if ans_nums and (ans_nums & ch_nums):
+                    normalized_sources.append(ch.doc_name)
+
         output = AgentOutputContract(
             answer=draft.answer,
             sources=[] if draft.refused else (normalized_sources or ([retrieved[0][0].doc_name] if retrieved else [])),

@@ -1,50 +1,51 @@
 {
   "agent_name": "hr_policy_assistant",
   "docs_folder": "demo_data/hr_policy/docs",
-  "final_version": 2,
-  "initial_pass_rate": 0.9524,
-  "final_pass_rate": 0.9524,
-  "final_train_pass_rate": 0.9412,
-  "final_holdout_pass_rate": 1.0,
-  "train_holdout_gap": -0.0588,
-  "overfitting_detected": false,
-  "failed_holdout_case_ids": [],
+  "final_version": 1,
+  "initial_pass_rate": 0.75,
+  "final_pass_rate": 0.75,
+  "final_train_pass_rate": 0.8125,
+  "final_holdout_pass_rate": 0.5,
+  "train_holdout_gap": 0.3125,
+  "overfitting_detected": true,
+  "failed_holdout_case_ids": [
+    "case_15",
+    "case_20"
+  ],
   "suspicious_high_score_flagged": true,
   "high_score_dimensions": [
-    "overall_pass_rate (95.2%)",
-    "refuse_pass_rate (100.0%)",
-    "edge_pass_rate (100.0%)"
+    "refuse_pass_rate (100.0%)"
   ],
-  "final_avg_score": 0.9679,
+  "final_avg_score": 0.8512,
   "final_by_type_pass_rate": {
-    "answerable": 0.9,
+    "answerable": 0.8182,
     "refuse": 1.0,
-    "edge": 1.0
+    "edge": 0.5
   },
   "final_failure_counts": {
-    "retrieval_miss": 0,
-    "prompt_defect": 1,
-    "hallucination": 0,
-    "wrong_refusal": 0
+    "retrieval_miss": 1,
+    "prompt_defect": 2,
+    "hallucination": 1,
+    "wrong_refusal": 1
   },
   "iterations_summary": [
     {
       "iteration": 0,
       "agent_version": 1,
-      "overall_pass_rate": 0.9524,
-      "train_pass_rate": 0.9412,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.9679,
+      "overall_pass_rate": 0.75,
+      "train_pass_rate": 0.8125,
+      "holdout_pass_rate": 0.5,
+      "avg_score": 0.8512,
       "by_type_pass_rate": {
-        "answerable": 0.9,
+        "answerable": 0.8182,
         "refuse": 1.0,
-        "edge": 1.0
+        "edge": 0.5
       },
       "failure_counts": {
-        "retrieval_miss": 0,
-        "prompt_defect": 1,
-        "hallucination": 0,
-        "wrong_refusal": 0
+        "retrieval_miss": 1,
+        "prompt_defect": 2,
+        "hallucination": 1,
+        "wrong_refusal": 1
       },
       "patch_target": null,
       "patch_rationale": "Initial baseline",
@@ -54,27 +55,30 @@
     },
     {
       "iteration": 1,
-      "agent_version": 2,
-      "overall_pass_rate": 0.9524,
-      "train_pass_rate": 0.9412,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.9679,
+      "agent_version": 1,
+      "overall_pass_rate": 0.75,
+      "train_pass_rate": 0.8125,
+      "holdout_pass_rate": 0.5,
+      "avg_score": 0.8512,
       "by_type_pass_rate": {
-        "answerable": 0.9,
+        "answerable": 0.8182,
         "refuse": 1.0,
-        "edge": 1.0
+        "edge": 0.5
       },
       "failure_counts": {
-        "retrieval_miss": 0,
-        "prompt_defect": 1,
-        "hallucination": 0,
-        "wrong_refusal": 0
+        "retrieval_miss": 1,
+        "prompt_defect": 2,
+        "hallucination": 1,
+        "wrong_refusal": 1
       },
-      "patch_target": "prompt_slots.citation_rules",
-      "patch_rationale": "Critic diagnosed prompt_defect on ['case_04']; strengthened multi-chunk fact & citation rules.",
-      "reverted": false,
+      "patch_target": "retrieval.enable_query_rewrite",
+      "patch_rationale": "Enabling query rewrite expands the search query to better match relevant document passages, addressing the retrieval miss observed in case_16 where the expected document was omitted from the top\u2011k results.",
+      "reverted": true,
       "fixed_case_ids": [],
-      "newly_broken_case_ids": []
+      "newly_broken_case_ids": [
+        "case_04",
+        "case_10"
+      ]
     }
   ],
   "judge_calibration": {
@@ -259,78 +263,79 @@
   },
   "sabotage_sanity_check": {
     "sabotaged_passed": 0,
-    "total_cases": 21,
+    "total_cases": 20,
     "sabotaged_pass_rate": 0.0,
     "sanity_check_passed": true
   },
   "telemetry": {
-    "provider": "offline_rule_engine",
-    "model": "rule_based_deterministic",
-    "judge_model": "rule_based_deterministic",
-    "offline_mode": true,
-    "total_calls": 164,
-    "total_prompt_tokens": 82960,
-    "total_completion_tokens": 8226,
-    "total_tokens": 91186,
-    "exact_api_token_calls": 0,
-    "estimated_token_calls": 164,
+    "provider": "openai_compatible",
+    "model": "qwen/qwen3.8-27b",
+    "judge_model": "openai/gpt-oss-20b",
+    "offline_mode": false,
+    "total_calls": 116,
+    "total_prompt_tokens": 108913,
+    "total_completion_tokens": 43795,
+    "total_tokens": 152708,
+    "exact_api_token_calls": 116,
+    "estimated_token_calls": 0,
     "max_tokens_budget": 500000,
-    "total_latency_ms": 48.03,
-    "pipeline_wall_clock_seconds": 0.61,
+    "total_latency_ms": 524877.68,
+    "pipeline_wall_clock_seconds": 513.17,
     "max_wall_clock_seconds": 600.0,
-    "repair_retries": 0,
-    "network_retries": 0,
+    "repair_retries": 5,
+    "network_retries": 190,
     "early_stopped": true,
-    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): Iteration 1 patch on `prompt_slots.citation_rules` yielded no net pass-rate gain (95.2% -> 95.2%; stopped to conserve token budget)."
+    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): Iteration 1 patch on `retrieval.enable_query_rewrite` yielded no net pass-rate gain (75.0% -> 65.0%; stopped to conserve token budget)."
   },
   "prompt_tournament": [
     {
       "variant": "standard",
       "agent_name": "hr_policy_assistant_standard",
       "tournament_cases_evaluated": 5,
-      "pass_rate": 1.0,
-      "train_pass_rate": 1.0,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.985,
-      "composite_score": 0.9948,
-      "is_winner": true
+      "pass_rate": 0.4,
+      "train_pass_rate": 0.4,
+      "holdout_pass_rate": 0.4,
+      "avg_score": 0.65,
+      "composite_score": 0.4875,
+      "is_winner": false
     },
     {
       "variant": "conservative_auditor",
       "agent_name": "hr_policy_assistant_conservative_auditor",
       "tournament_cases_evaluated": 5,
-      "pass_rate": 1.0,
-      "train_pass_rate": 1.0,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.985,
-      "composite_score": 0.9948,
-      "is_winner": false
+      "pass_rate": 0.4,
+      "train_pass_rate": 0.4,
+      "holdout_pass_rate": 0.4,
+      "avg_score": 0.665,
+      "composite_score": 0.4928,
+      "is_winner": true
     },
     {
       "variant": "concise_direct",
       "agent_name": "hr_policy_assistant_concise_direct",
       "tournament_cases_evaluated": 5,
-      "pass_rate": 1.0,
-      "train_pass_rate": 1.0,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.985,
-      "composite_score": 0.9948,
+      "pass_rate": 0.4,
+      "train_pass_rate": 0.4,
+      "holdout_pass_rate": 0.4,
+      "avg_score": 0.665,
+      "composite_score": 0.4928,
       "is_winner": false
     }
   ],
   "human_baseline_comparison": {
     "human_agent_name": "hr_policy_human_baseline",
     "factory_agent_name": "hr_policy_assistant",
-    "provider": "offline_rule_engine",
-    "model": "rule_based_deterministic",
-    "human_pass_rate": 0.9048,
-    "factory_pass_rate": 0.9524,
-    "delta_pass_rate": 0.0476,
-    "human_avg_score": 0.925,
-    "factory_avg_score": 0.9679,
-    "delta_avg_score": 0.0429,
+    "provider": "openai_compatible",
+    "model": "qwen/qwen3.8-27b",
+    "human_pass_rate": 0.65,
+    "factory_pass_rate": 0.75,
+    "delta_pass_rate": 0.1,
+    "human_avg_score": 0.8438,
+    "factory_avg_score": 0.8512,
+    "delta_avg_score": 0.0074,
     "factory_wins_on": [
-      "case_15"
+      "case_04",
+      "case_10"
     ],
     "human_wins_on": []
   }

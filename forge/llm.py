@@ -164,6 +164,7 @@ class LLMClient:
         self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
         self._gemini_key_idx: int = 0
+        self._groq_model_idx: int = 0
 
     def _get_gemini_keys(self) -> List[str]:
         """Collect deduplicated Gemini API keys from LLM_API_KEYS, GEMINI_API_KEY, and GOOGLE_API_KEY."""
@@ -182,7 +183,13 @@ class LLMClient:
         if env_model and ("gemini" in env_model or "gemma" in env_model):
             candidates = [env_model]
         else:
-            candidates = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
+            candidates = [
+                "gemini-3.8-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-3.1-flash-lite",
+                "gemini-3.5-flash",
+                "gemma-4-26b-a4b-it",
+            ]
         self.model = candidates[0]
         env_judge = os.environ.get("FORGE_JUDGE_MODEL", "").strip()
         self.judge_model = (
@@ -212,7 +219,7 @@ class LLMClient:
                             "contents": [{"parts": [{"text": "Reply JSON: {\"ok\": true}"}]}],
                             "generationConfig": {"temperature": 0.0, "maxOutputTokens": 16},
                         },
-                        timeout=8.0,
+                        timeout=3.5,
                     )
                     if resp.status_code == 200:
                         if not healthy_models:
@@ -417,9 +424,18 @@ class LLMClient:
         last_exc: Optional[Exception] = None
         net_retries_used = 0
         gemini_keys = self._get_gemini_keys() if provider == "gemini" else []
-        use_json_mode = True
+        is_groq = provider == "openai_compatible" and "groq.com" in self.openai_base_url.lower()
+        use_json_mode = not is_groq
+        groq_fallbacks = [
+            m for m in ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+            if m
+        ]
 
-        for net_attempt in range(self.network_retries + 1):
+        max_attempts = max(self.network_retries + 1, len(groq_fallbacks) * 4 if is_groq else (self.network_retries + 1))
+        for net_attempt in range(max_attempts):
+            if is_groq and groq_fallbacks:
+                target_model = groq_fallbacks[self._groq_model_idx % len(groq_fallbacks)]
+                self._groq_model_idx = (self._groq_model_idx + 1) % len(groq_fallbacks)
             try:
                 if provider == "ollama":
                     url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
@@ -463,17 +479,18 @@ class LLMClient:
                             {
                                 "role": "system",
                                 "content": (
-                                    "Return ONLY a valid JSON object matching this JSON schema:\n"
+                                    "Return ONLY a valid JSON object matching this JSON schema (no thinking/prose, /no_think):\n"
                                     + json.dumps(json_schema)
                                 ),
                             },
-                            {"role": "user", "content": prompt},
+                            {"role": "user", "content": prompt + "\n/no_think"},
                         ],
                         "temperature": temp,
+                        "max_tokens": 1400,
                     }
                     if use_json_mode:
                         payload["response_format"] = {"type": "json_object"}
-                    resp = requests.post(url, headers=headers, json=payload, timeout=self.timeout)
+                    resp = requests.post(url, headers=headers, json=payload, timeout=min(self.timeout, 25))
                     resp.raise_for_status()
                     data = resp.json()
                     content = data["choices"][0]["message"]["content"]
@@ -507,7 +524,7 @@ class LLMClient:
                         ],
                         "generationConfig": gen_cfg,
                     }
-                    resp = requests.post(url, json=payload, timeout=self.timeout)
+                    resp = requests.post(url, json=payload, timeout=min(self.timeout, 20))
                     resp.raise_for_status()
                     data = resp.json()
                     content = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -540,7 +557,7 @@ class LLMClient:
                 is_transient = status_code in TRANSIENT_HTTP_CODES
                 if provider == "gemini" and len(gemini_keys) > 1 and (is_transient or status_code in {401, 403}):
                     self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)
-                if not is_transient or net_attempt >= self.network_retries:
+                if not is_transient or net_attempt >= max_attempts - 1:
                     raise LLMConnectionError(
                         f"LLM provider '{provider}' ({target_model}) failed mid-run (HTTP {status_code}): {exc} | {err_body}. "
                         "Stopping clearly rather than switching providers or silently falling back to the rule engine."
@@ -548,25 +565,34 @@ class LLMClient:
 
                 net_retries_used += 1
                 self.telemetry.network_retries += 1
-                delay = min(35.0, (2 ** net_attempt) * 2.5 + random.uniform(0.2, 1.0))
-                if exc.response is not None:
+                # If rotating immediately to another Groq model bucket on 429/503, avoid sleeping unless all models were tried
+                if is_groq and (net_attempt + 1) % max(1, len(groq_fallbacks)) != 0:
+                    time.sleep(0.25)
+                    continue
+                delay = min(12.0, (2 ** min(net_attempt, 3)) * 1.5 + random.uniform(0.3, 0.8))
+                m_body_wait = re.search(r"try again in\s+(\d+(?:\.\d+)?)s", err_body, flags=re.IGNORECASE)
+                if m_body_wait:
+                    delay = min(18.0, float(m_body_wait.group(1)) + 1.0)
+                elif exc.response is not None:
                     retry_after = exc.response.headers.get("Retry-After") or exc.response.headers.get("x-ratelimit-reset-tokens")
                     if retry_after:
                         m_sec = re.match(r"^\s*(\d+(?:\.\d+)?)", str(retry_after))
                         if m_sec:
-                            delay = min(45.0, float(m_sec.group(1)) + 0.5)
+                            delay = min(18.0, float(m_sec.group(1)) + 1.0)
                 time.sleep(delay)
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
                 last_exc = exc
-                if net_attempt >= self.network_retries:
+                if provider == "gemini" and len(gemini_keys) > 1:
+                    self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)
+                if net_attempt >= max_attempts - 1:
                     raise LLMConnectionError(
                         f"LLM provider '{provider}' ({target_model}) failed mid-run after "
-                        f"{self.network_retries + 1} attempts: {exc}. "
+                        f"{max_attempts} attempts: {exc}. "
                         "Stopping clearly rather than silently switching to the offline rule-based engine."
                     ) from exc
                 net_retries_used += 1
                 self.telemetry.network_retries += 1
-                time.sleep(min(30.0, (2 ** net_attempt) * 2.0 + random.uniform(0.2, 0.8)))
+                time.sleep(min(6.0, (2 ** min(net_attempt, 3)) * 1.0 + random.uniform(0.2, 0.5)))
 
         raise LLMConnectionError(f"LLM provider '{provider}' unreachable: {last_exc}")
 

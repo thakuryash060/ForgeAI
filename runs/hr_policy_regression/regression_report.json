@@ -1,219 +1,192 @@
 {
   "mode": "regression_check",
   "agent_name": "hr_policy_assistant",
-  "provider": "offline_rule_engine",
-  "model": "rule_based_deterministic",
+  "provider": "openai_compatible",
+  "model": "qwen/qwen3.8-27b",
   "old_docs_folder": "demo_data/hr_policy/docs",
   "new_docs_folder": "demo_data/hr_policy_modified/docs",
-  "old_pass_rate": 0.9524,
-  "new_pass_rate": 0.4286,
-  "pass_rate_delta": -0.5238,
-  "previously_passing_count": 20,
-  "currently_passing_count": 9,
-  "newly_broken_count": 11,
+  "old_pass_rate": 0.75,
+  "new_pass_rate": 0.25,
+  "pass_rate_delta": -0.5,
+  "previously_passing_count": 15,
+  "currently_passing_count": 5,
+  "newly_broken_count": 10,
   "newly_broken_case_ids": [
-    "case_01",
     "case_02",
     "case_03",
+    "case_04",
     "case_06",
+    "case_07",
     "case_08",
     "case_09",
-    "case_16",
+    "case_10",
     "case_17",
-    "case_18",
-    "case_19",
-    "case_20"
+    "case_18"
   ],
   "newly_fixed_case_ids": [],
   "broken_details": [
     {
-      "case_id": "case_01",
-      "case_type": "answerable",
-      "question": "Under the 'OceanAI Code of Conduct, Gifts & Remote Work' section of code_of_conduct_and_ethics.pdf, what are the specific rules, figures, or requirements regarding hr-pol-2026-02?",
-      "expected_facts": [
-        "POL-2026",
-        "Policy HR-POL-2026-02"
-      ],
-      "expected_sources": [
-        "code_of_conduct_and_ethics.pdf"
-      ],
-      "old_answer": "OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2026-02) maritime supplier, bunker broker, shipyard, or port agency doing business with OceanAI. consulting or board membership requires prior written clearance from the Ethics Committee, renewed Hybrid and Remote Work Eligibility Temporary cross-border remote work from an international location is capped at 15 working days per Hybrid and Remote Work Eligibility] (Sources: code_of_conduct_and_ethics.pdf)",
-      "new_answer": "OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2027-REV2) Promotional or ceremonial gifts from vendors must not exceed 25 USD per individual item and 50 USD Hybrid and Remote Work Eligibility Shore personnel may work remotely up to 1 day per week after completing a 180-day pro Cross-border remote work is capped at 5 working days per year with 30 working days advance Any suspected data breach or lost laptop must be reported to the InfoSec Helpdesk within 1 hour of (Sources: code_of_conduct_and_ethics.pdf)",
-      "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['POL-2026', 'Policy HR-POL-2026-02']."
-    },
-    {
       "case_id": "case_02",
       "case_type": "answerable",
-      "question": "Under the 'OceanAI Workplace Grievance & Disciplinary' section of grievance_and_disciplinary_procedure.pdf, what are the specific rules, figures, or requirements regarding procedure, hr-pol-2026-03?",
+      "question": "Which policy number governs the OceanAI Workplace Grievance & Disciplinary Procedure?",
       "expected_facts": [
-        "POL-2026",
-        "Procedure HR-POL-2026-03"
+        "OceanAI Workplace Grievance & Disciplinary",
+        "Policy (HR-POL-2026-03)"
       ],
       "expected_sources": [
         "grievance_and_disciplinary_procedure.pdf"
       ],
-      "old_answer": "OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03) An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. must issue a written acknowledgement within 3 working days and convene a formal grievance hearing An employee may appeal any disciplinary sanction or grievance outcome within 7 working days of final binding ruling within 14 working days. (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "new_answer": "OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2027-REV2) An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. must issue a written acknowledgement within 3 working days and convene a formal grievance hearing An employee may appeal any disciplinary sanction within 3 working days, and the Appeal Panel rules s result in a Stage-1 Warning active for 9 months. (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['POL-2026', 'Procedure HR-POL-2026-03']."
+      "old_answer": "The OceanAI Workplace Grievance & Disciplinary Procedure is governed by policy number HR\u2011POL\u20112026\u201103.",
+      "new_answer": "The OceanAI Workplace Grievance & Disciplinary Procedure is governed by policy number HR-POL-2027-REV2.",
+      "fact_coverage_score": 0.5,
+      "failure_rationale": "Fact coverage too low (50%) against expected facts ['OceanAI Workplace Grievance & Disciplinary', 'Policy (HR-POL-2026-03)']."
     },
     {
       "case_id": "case_03",
       "case_type": "answerable",
-      "question": "Under the 'OceanAI Maritime Shore Staff Leave & Time-Off' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding hr-pol-2026-01?",
+      "question": "What is the reference code for the OceanAI Maritime Shore Staff Leave & Time-Off Policy?",
       "expected_facts": [
-        "POL-2026",
-        "Policy HR-POL-2026-01"
+        "OceanAI Maritime Shore Staff Leave & Time-Off",
+        "Policy (HR-POL-2026-01)"
       ],
       "expected_sources": [
         "leave_and_time_off_policy.pdf"
       ],
-      "old_answer": "OceanAI Maritime Shore Staff Leave & Time-Off Policy (HR-POL-2026-01) Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per carried-over leave days must be utilized on or before March 31 of the following year or they maritime supplier, bunker broker, shipyard, or port agency doing business with OceanAI. Shore staff and their immediate household members must not hold equity exceeding 1 percent in any (Sources: leave_and_time_off_policy.pdf, code_of_conduct_and_ethics.pdf)",
-      "new_answer": "OceanAI Maritime Shore Staff Leave & Time-Off Policy (HR-POL-2027-REV2) All full-time shore staff receive an allocation of 10 paid sick leave days per calen Effective January 2027, Band A1-A2 Junior Shore Staff are entitled to 18 working days of paid annual Band B1-B2 Senior and Managerial Shore Staff are entitled to 21 working All full-time shore staff receive an allocation of 10 paid sick leave days per calendar year. Primary caregivers are eligible for 12 weeks of paid parental leave, while secondary caregivers receive (Sources: leave_and_time_off_policy.pdf)",
+      "old_answer": "The reference code is HR-POL-2026-01.",
+      "new_answer": "HR-POL-2027-REV2",
       "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['POL-2026', 'Policy HR-POL-2026-01']."
+      "failure_rationale": "Fact coverage too low (0%) against expected facts ['OceanAI Maritime Shore Staff Leave & Time-Off', 'Policy (HR-POL-2026-01)']."
+    },
+    {
+      "case_id": "case_04",
+      "case_type": "answerable",
+      "question": "What are the monetary limits for gifts from vendors and the reporting requirement if a gift exceeds those limits?",
+      "expected_facts": [
+        "75 USD per individual item",
+        "150 USD cumulative value per calendar year",
+        "must be declared in the Compliance Portal within 5 business days"
+      ],
+      "expected_sources": [
+        "code_of_conduct_and_ethics.pdf"
+      ],
+      "old_answer": "Shore staff may accept promotional or ceremonial gifts from vendors, suppliers, or charterers only up to $75 per individual item and $150 cumulative per calendar year from a single counterparty. Any gift or hospitality that exceeds $75 must be declared in the Compliance Portal within five business days and either declined or surrendered to the Corporate Compliance Officer.",
+      "new_answer": "Vendor gifts must not exceed $25 per individual item and $50 in total per calendar year. Any gift valued over $25 must be declared within 2 business days.",
+      "fact_coverage_score": 0.3333,
+      "failure_rationale": "Fact coverage too low (33%) against expected facts ['75 USD per individual item', '150 USD cumulative value per calendar year', 'must be declared in the Compliance Portal within 5 business days']."
     },
     {
       "case_id": "case_06",
       "case_type": "answerable",
-      "question": "Under the 'Section 1. Annual Paid Leave Entitlement and Carry-Over' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding band, a1-a2, junior, shore?",
+      "question": "How many paid annual leave days do Junior Shore Staff receive, and what is the maximum number of unused days they can carry over and the expiry condition?",
       "expected_facts": [
-        "22 working days of",
-        "26 working days of",
-        "A1-A2 Junior"
+        "22 working days of paid annual leave per calendar year",
+        "maximum of 5 unused annual leave days can be carried over",
+        "must be utilized on or before March 31 of the following year or they automatically expire"
       ],
       "expected_sources": [
         "leave_and_time_off_policy.pdf"
       ],
-      "old_answer": "Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per Annual Paid Leave Entitlement and Carry-Over] or 16 weeks of fully paid parental leave following birth or adoption, while Encashment or cash-out of unused annual leave is strictly prohibited during active employment and is secondary caregivers receive 4 weeks of paid parental leave. All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. (Sources: leave_and_time_off_policy.pdf)",
-      "new_answer": "Effective January 2027, Band A1-A2 Junior Shore Staff are entitled to 18 working days of paid annual Annual Paid Leave Entitlement and Carry-Over] Annual Paid Leave Entitlement and Carry-Over All full-time shore staff receive an allocation of 10 paid sick leave days per calendar year. Primary caregivers are eligible for 12 weeks of paid parental leave, while secondary caregivers receive Compassionate bereavement leave grants 3 paid working days for the loss of an immediate family Shore employees with at least 7 years of continuous service may apply for up to 30 calendar days of (Sources: leave_and_time_off_policy.pdf)",
-      "fact_coverage_score": 0.3333,
-      "failure_rationale": "Fact coverage too low (33%) against expected facts ['22 working days of', '26 working days of', 'A1-A2 Junior']."
+      "old_answer": "Junior Shore Staff (Band A1-A2) are entitled to 22 working days of paid annual leave per calendar year. They may carry over a maximum of 5 unused days into the next calendar year, and any carried\u2011over days must be used on or before March\u202f31 of the following year or they will automatically expire.",
+      "new_answer": "Junior Shore Staff (Band A1-A2) are entitled to 18 working days of paid annual leave per calendar year. No unused days may be carried over (0 days carry\u2011over allowed), and all leave must be taken by December\u202f31 of the same year.",
+      "fact_coverage_score": 0.0,
+      "failure_rationale": "Fact coverage too low (0%) against expected facts ['22 working days of paid annual leave per calendar year', 'maximum of 5 unused annual leave days can be carried over', 'must be utilized on or before March 31 of the following year or they automatically expire']."
+    },
+    {
+      "case_id": "case_07",
+      "case_type": "answerable",
+      "question": "According to the policy, how many days per week can a Shore staff member work remotely after completing their probationary period, and what is the maximum equity percentage they can hold in a maritime supplier?",
+      "expected_facts": [
+        "2 days per week",
+        "1 percent"
+      ],
+      "expected_sources": [
+        "code_of_conduct_and_ethics.pdf"
+      ],
+      "old_answer": "Shore staff may work remotely up to 2 days per week after completing their 90\u2011day probationary period, and they may hold at most 1\u202f% equity in a maritime supplier.",
+      "new_answer": "Shore staff may work remotely up to 1 day per week after completing the 180\u2011day probationary period, and they may hold no more than 0.25\u202f% equity in any maritime supplier.",
+      "fact_coverage_score": 0.0,
+      "failure_rationale": "Fact coverage too low (0%) against expected facts ['2 days per week', '1 percent']."
     },
     {
       "case_id": "case_08",
       "case_type": "answerable",
-      "question": "Under the 'ning, which remains active on the' section of grievance_and_disciplinary_procedure.pdf, what are the specific rules, figures, or requirements regarding employee, appeal, disciplinary, sanction?",
+      "question": "What is the maximum amount of undisclosed vendor gifts that would trigger gross misconduct, and how long can an employee appeal a disciplinary sanction?",
       "expected_facts": [
-        "7 working days of",
         "500 USD",
-        "employee appeal"
+        "7 working days"
       ],
       "expected_sources": [
         "grievance_and_disciplinary_procedure.pdf"
       ],
-      "old_answer": "An employee may appeal any disciplinary sanction or grievance outcome within 7 working days of Appeal Rights and Whistleblower Protection] Appeal Rights and Whistleblower Protection Minor policy breaches result in a Stage-1 Formal Written Warning, which remains active on the An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. s result in a Stage-1 Formal Written Warning, which remains active on the (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "new_answer": "An employee may appeal any disciplinary sanction within 3 working days, and the Appeal Panel rules s result in a Stage-1 Warning active for 9 months. Stage-2 Warnings remain active An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. must issue a written acknowledgement within 3 working days and convene a formal grievance hearing OceanAI Workplace Grievance & Disciplinary (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "fact_coverage_score": 0.3333,
-      "failure_rationale": "Fact coverage too low (33%) against expected facts ['7 working days of', '500 USD', 'employee appeal']."
+      "old_answer": "Undisclosed vendor gifts exceeding\u202f$500\u202ftrigger gross misconduct. An employee may appeal a disciplinary sanction within\u202f7\u202fworking days of receiving the written decision.",
+      "new_answer": "I\u2019m sorry, I cannot provide that information.",
+      "fact_coverage_score": 0.0,
+      "failure_rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
     },
     {
       "case_id": "case_09",
       "case_type": "answerable",
-      "question": "Under the 'ick Leave and Medical Certification' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding licensed, physician, uploaded, self-service?",
+      "question": "How many paid sick leave days are allocated to full\u2011time shore staff per year, and what is the required time frame to upload a medical certificate for absences over three days?",
       "expected_facts": [
-        "48 hours of returning",
-        "14 paid sick leave",
-        "licensed physician"
+        "14 paid sick leave days",
+        "48 hours"
       ],
       "expected_sources": [
         "leave_and_time_off_policy.pdf"
       ],
-      "old_answer": "licensed physician uploaded to the HR Self-Service Portal within 48 hours of returning to duty. Primary caregivers are eligible for 16 weeks of fully paid parental leave following birth or adoption, while Sick Leave and Medical Certification carried-over leave days must be utilized on or before March 31 of the following year or they Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. or 16 weeks of fully paid parental leave following birth or adoption, while Encashment or cash-out of unused annual leave is strictly prohibited during active employment and is (Sources: leave_and_time_off_policy.pdf)",
-      "new_answer": "Sick Leave and Medical Certification Carry-over of unused annual leave is discontinued (0 days carry-over allowed); all leave must be taken All full-time shore staff receive an allocation of 10 paid sick leave days per calen leave absence exceeding 1 working day requires a signed medical certificate uploaded within 12 hours. All full-time shore staff receive an allocation of 10 paid sick leave days per calendar year. Primary caregivers are eligible for 12 weeks of paid parental leave, while secondary caregivers receive Shore employees with at least 7 years of continuous service may apply for up to 30 calendar days of (Sources: leave_and_time_off_policy.pdf)",
+      "old_answer": "Full\u2011time shore staff are allocated 14 paid sick leave days per calendar year. For any sick\u2011leave absence that exceeds three consecutive working days, a signed medical certificate must be uploaded to the HR Self\u2011Service Portal within 48 hours of returning to duty.",
+      "new_answer": "Full\u2011time shore staff are allocated 10 paid sick leave days per calendar year. For any sick leave absence exceeding one working day, a signed medical certificate must be uploaded within 12 hours.",
       "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['48 hours of returning', '14 paid sick leave', 'licensed physician']."
+      "failure_rationale": "Fact coverage too low (0%) against expected facts ['14 paid sick leave days', '48 hours']."
     },
     {
-      "case_id": "case_16",
-      "case_type": "edge",
-      "question": "Combining code_of_conduct_and_ethics.pdf (OceanAI Code of Conduct, Gifts & Remote Work) and grievance_and_disciplinary_procedure.pdf (OceanAI Workplace Grievance & Disciplinary): first, Under the 'OceanAI Code of Conduct, Gifts & Remote Work' section of code_of_conduct_and_ethics.pdf, what are the specific rules, figures, or requirements regarding hr-pol-2026-02 \u2014 and second, Under the 'OceanAI Workplace Grievance & Disciplinary' section of grievance_and_disciplinary_procedure.pdf, what are the specific rules, figures, or requirements regarding procedure, hr-pol-2026-03?",
+      "case_id": "case_10",
+      "case_type": "answerable",
+      "question": "What are the remote work and data confidentiality requirements for staff after their probation period?",
       "expected_facts": [
-        "POL-2026",
-        "Policy HR-POL-2026-02",
-        "Procedure HR-POL-2026-03"
+        "2 days per week after successfully completing their 90-day probationary period",
+        "All remote staff must remain reachable during mandatory core hours between 09:30 and 16:00 local office time",
+        "All vessel telemetry, charter rates, and personnel records are classified as Confidential"
       ],
       "expected_sources": [
-        "code_of_conduct_and_ethics.pdf",
-        "grievance_and_disciplinary_procedure.pdf"
+        "code_of_conduct_and_ethics.pdf"
       ],
-      "old_answer": "OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2026-02) OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03) maritime supplier, bunker broker, shipyard, or port agency doing business with OceanAI. consulting or board membership requires prior written clearance from the Ethics Committee, renewed Hybrid and Remote Work Eligibility (Sources: code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf)",
-      "new_answer": "OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2027-REV2) OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2027-REV2) An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. must issue a written acknowledgement within 3 working days and convene a formal grievance hearing (Sources: code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf)",
+      "old_answer": "After completing the 90\u2011day probationary period, shore personnel may work remotely up to 2 days per week. Remote staff must remain reachable during mandatory core hours (09:30\u201316:00 local office time). Temporary cross\u2011border remote work is limited to 15 working days per tax year and requires HR Director approval at least 10 working days in advance. Regarding data confidentiality, staff must comply with the confidentiality provisions in Section\u202f4 of the Code of Conduct, which requires the reporting of any security breach and the protection of sensitive data such as vessel telemetry and charter rates.",
+      "new_answer": "After completing the 180\u2011day probationary period, shore staff may work remotely up to one day per week. Cross\u2011border remote work is limited to five working days per year and requires a 30\u2011day advance notice. For data confidentiality, any suspected data breach or lost laptop must be reported to the InfoSec Helpdesk within one hour of discovery.",
       "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['POL-2026', 'Policy HR-POL-2026-02', 'Procedure HR-POL-2026-03']."
+      "failure_rationale": "Fact coverage too low (0%) against expected facts ['2 days per week after successfully completing their 90-day probationary period', 'All remote staff must remain reachable during mandatory core hours between 09:30 and 16:00 local office time', 'All vessel telemetry, charter rates, and personnel records are classified as Confidential']."
     },
     {
       "case_id": "case_17",
       "case_type": "edge",
-      "question": "Combining grievance_and_disciplinary_procedure.pdf (Section 1. Formal Grievance Filing and SLA Timelines) and leave_and_time_off_policy.pdf (Section 1. Annual Paid Leave Entitlement and Carry-Over): first, Under the 'Section 1. Formal Grievance Filing and SLA Timelines' section of grievance_and_disciplinary_procedure.pdf, what are the specific rules, figures, or requirements regarding issue, written, acknowledgement, within \u2014 and second, Under the 'Section 1. Annual Paid Leave Entitlement and Carry-Over' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding band, a1-a2, junior, shore?",
+      "question": "If a Shore employee has exactly 4 years of continuous service and submits the sabbatical request exactly 45 calendar days before the intended departure, does the policy treat the leave as eligible for the full 60 calendar days of unpaid sabbatical, or is there any ambiguity about the timing requirement that could affect eligibility?",
       "expected_facts": [
-        "3 working days and",
-        "15 working days of",
-        "22 working days of",
-        "26 working days of"
+        "Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written Vice President approval submitted at least 45 calendar days before departure.",
+        "at least 45 calendar days before departure"
       ],
       "expected_sources": [
-        "grievance_and_disciplinary_procedure.pdf",
         "leave_and_time_off_policy.pdf"
       ],
-      "old_answer": "must issue a written acknowledgement within 3 working days and convene a formal grievance hearing Formal Grievance Filing and SLA Timelines] Formal Grievance Filing and SLA Timelines Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per Annual Paid Leave Entitlement and Carry-Over] OceanAI Workplace Grievance & Disciplinary (Sources: grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf)",
-      "new_answer": "must issue a written acknowledgement within 3 working days and convene a formal grievance hearing Formal Grievance Filing and SLA Timelines] Formal Grievance Filing and SLA Timelines Effective January 2027, Band A1-A2 Junior Shore Staff are entitled to 18 working days of paid annual Annual Paid Leave Entitlement and Carry-Over] Annual Paid Leave Entitlement and Carry-Over OceanAI Workplace Grievance & Disciplinary (Sources: grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf)",
-      "fact_coverage_score": 0.25,
-      "failure_rationale": "Fact coverage too low (25%) against expected facts ['3 working days and', '15 working days of', '22 working days of', '26 working days of']."
+      "old_answer": "Yes. The policy requires a written Vice President approval submitted at least 45 calendar days before departure. Submitting the request exactly 45 days before the intended departure meets that requirement, so the employee is eligible for the full 60 calendar days of unpaid sabbatical (subject to approval).",
+      "new_answer": "The policy states that only shore employees with at least 7 years of continuous service may apply for up to 30 calendar days of unpaid sabbatical, and the request must be submitted at least 90 calendar days before the intended departure. Because the employee has only 4 years of service and submitted the request 45 days in advance, they do not meet either the service\u2011length or the notice\u2011period requirement, so the leave is not eligible.",
+      "fact_coverage_score": 0.5,
+      "failure_rationale": "Fact coverage too low (50%) against expected facts ['Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written Vice President approval submitted at least 45 calendar days before departure.', 'at least 45 calendar days before departure']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
     },
     {
       "case_id": "case_18",
       "case_type": "edge",
-      "question": "Combining leave_and_time_off_policy.pdf (ick Leave and Medical Certification) and code_of_conduct_and_ethics.pdf (Shore / Staff / Remote (Part 3)): first, Under the 'ick Leave and Medical Certification' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding licensed, physician, uploaded, self-service \u2014 and second, Under the 'Shore / Staff / Remote (Part 3)' section of code_of_conduct_and_ethics.pdf, what are the specific rules, figures, or requirements regarding shore, personnel, work, remotely?",
+      "question": "What is the duration of the active period for a Stage-2 Final Written Warning, and what specific financial consequence is automatically applied alongside it?",
       "expected_facts": [
-        "48 hours of returning",
-        "14 paid sick leave",
-        "2 days per week",
-        "1 percent in any"
-      ],
-      "expected_sources": [
-        "leave_and_time_off_policy.pdf",
-        "code_of_conduct_and_ethics.pdf"
-      ],
-      "old_answer": "licensed physician uploaded to the HR Self-Service Portal within 48 hours of returning to duty. All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Primary caregivers are eligible for 16 weeks of fully paid parental leave following birth or adoption, while Shore personnel may work remotely up to 2 days pe Shore staff and their immediate household members must not hold equity exceeding 1 percent in any consulting or board membership requires prior written clearance from the Ethics Committee, renewed OceanAI Code of Conduct, Gifts & Remote Work (Sources: leave_and_time_off_policy.pdf, code_of_conduct_and_ethics.pdf)",
-      "new_answer": "All full-time shore staff receive an allocation of 10 paid sick leave days per calen Effective January 2027, Band A1-A2 Junior Shore Staff are entitled to 18 working days of paid annual Sick Leave and Medical Certification OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2027-REV2) All full-time shore staff receive an allocation of 10 paid sick leave days per calendar year. leave absence exceeding 1 working day requires a signed medical certificate uploaded within 12 hours. (Sources: leave_and_time_off_policy.pdf, code_of_conduct_and_ethics.pdf)",
-      "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['48 hours of returning', '14 paid sick leave', '2 days per week', '1 percent in any']."
-    },
-    {
-      "case_id": "case_19",
-      "case_type": "edge",
-      "question": "In boundary or exception scenarios under 'Least / Calendar / Days (Part 5)' in leave_and_time_off_policy.pdf, what specific conditions, thresholds, or limits apply? Specifically: Under the 'Least / Calendar / Days (Part 5)' section of leave_and_time_off_policy.pdf, what are the specific rules, figures, or requirements regarding shore, employees, least, years?",
-      "expected_facts": [
-        "4 years of continuous",
-        "60 calendar days of",
-        "45 calendar days"
-      ],
-      "expected_sources": [
-        "leave_and_time_off_policy.pdf"
-      ],
-      "old_answer": "Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written Vice President approval submitted at least 45 calendar days only permitted for accrued balances upon final termination or resignation. Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Employees may carry over a maximum of 5 unused annual leave days into the next calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per Shore staff are strictly prohibited from accepting cash gifts, gift cards, or loan guarantees of any (Sources: leave_and_time_off_policy.pdf, code_of_conduct_and_ethics.pdf)",
-      "new_answer": "Shore employees with at least 7 years of continuous service may apply for up to 30 calendar days of unpaid sabbatical leave, subject to Chief Executive Officer approval submitted at least 90 calendar Unpaid Sabbatical and Leave Cash-Out Prohibition Shore staff must not hold equity exceeding 0.25 percent in any maritime supplier, renewed every 6 Promotional or ceremonial gifts from vendors must not exceed 25 USD per individual item and 50 USD Any gift above 25 USD must be declared within 2 business days. An employee may appeal any disciplinary sanction within 3 working days, and the Appeal Panel rules (Sources: leave_and_time_off_policy.pdf, code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf)",
-      "fact_coverage_score": 0.0,
-      "failure_rationale": "Fact coverage too low (0%) against expected facts ['4 years of continuous', '60 calendar days of', '45 calendar days']."
-    },
-    {
-      "case_id": "case_20",
-      "case_type": "edge",
-      "question": "In boundary or exception scenarios under 'ning, which remains active on the' in grievance_and_disciplinary_procedure.pdf, what specific conditions, thresholds, or limits apply? Specifically: Under the 'ning, which remains active on the' section of grievance_and_disciplinary_procedure.pdf, what are the specific rules, figures, or requirements regarding employee, appeal, disciplinary, sanction?",
-      "expected_facts": [
-        "7 working days of",
-        "500 USD",
-        "employee appeal"
+        "active for 12 months",
+        "automatic withholding of the annual performance bonus"
       ],
       "expected_sources": [
         "grievance_and_disciplinary_procedure.pdf"
       ],
-      "old_answer": "Minor policy breaches result in a Stage-1 Formal Written Warning, which remains active on the An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal within 15 working days of the triggering incident. s result in a Stage-1 Formal Written Warning, which remains active on the Repeated breaches or serious negligence result in a Stage-2 Final Written Warning, active for 12 months, accompanied by automatic withholding of the annual An employee may appeal any disciplinary sanction or grievance outcome within 7 working days of (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "new_answer": "An employee may appeal any disciplinary sanction within 3 working days, and the Appeal Panel rules s result in a Stage-1 Warning active for 9 months. Stage-2 Warnings remain active An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement Minor policy breaches result in a Stage-1 Warning active for 9 months. via the HR Portal within 15 working days of the triggering incident. OceanAI Workplace Grievance & Disciplinary (Sources: grievance_and_disciplinary_procedure.pdf)",
-      "fact_coverage_score": 0.3333,
-      "failure_rationale": "Fact coverage too low (33%) against expected facts ['7 working days of', '500 USD', 'employee appeal']."
+      "old_answer": "A Stage\u20112 Final Written Warning remains active for 12 months and automatically triggers withholding of the employee\u2019s annual performance bonus.",
+      "new_answer": "I\u2019m sorry, but I cannot find the requested information in the provided documents.",
+      "fact_coverage_score": 0.0,
+      "failure_rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
     }
   ]
 }
