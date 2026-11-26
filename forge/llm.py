@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 T = TypeVar("T", bound=BaseModel)
 TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
+_EXHAUSTED_GROQ_MODELS: set[str] = set()
 
 
 def _load_dotenv() -> None:
@@ -120,13 +121,26 @@ def extract_json_payload(raw_text: str) -> str:
     """Extract JSON object or array from potentially markdown-wrapped or thinking-tagged model output."""
     text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
     fence_match = re.search(r"```(?:json)?\s*(\{.*\}|\[.*\])\s*```", text, re.DOTALL)
-    if fence_match:
-        return fence_match.group(1).strip()
-    start_obj = text.find("{")
-    end_obj = text.rfind("}")
-    if start_obj != -1 and end_obj != -1 and end_obj > start_obj:
-        return text[start_obj : end_obj + 1]
-    return text
+    candidate = fence_match.group(1).strip() if fence_match else text
+    if not fence_match:
+        start_obj = text.find("{")
+        end_obj = text.rfind("}")
+        if start_obj != -1 and end_obj != -1 and end_obj > start_obj:
+            candidate = text[start_obj : end_obj + 1]
+    try:
+        parsed = json.loads(candidate)
+        if (
+            isinstance(parsed, dict)
+            and "properties" in parsed
+            and isinstance(parsed["properties"], dict)
+            and set(parsed.keys()) <= {"type", "title", "description", "properties", "required", "$defs"}
+        ):
+            props = parsed["properties"]
+            if not any(isinstance(v, dict) and "type" in v and len(v) <= 3 for v in props.values()):
+                return json.dumps(props)
+    except Exception:
+        pass
+    return candidate
 
 
 class LLMClient:
@@ -186,14 +200,13 @@ class LLMClient:
             candidates = [
                 "gemini-3.8-flash",
                 "gemini-3.5-flash-lite",
-                "gemini-3.1-flash-lite",
+                "gemini-flash-lite-latest",
                 "gemini-3.5-flash",
-                "gemma-4-26b-a4b-it",
             ]
         self.model = candidates[0]
         env_judge = os.environ.get("FORGE_JUDGE_MODEL", "").strip()
         self.judge_model = (
-            env_judge if (env_judge and ("gemini" in env_judge or "gemma" in env_judge)) else "gemini-3.1-flash-lite"
+            env_judge if (env_judge and ("gemini" in env_judge or "gemma" in env_judge)) else "gemini-3.5-flash-lite"
         )
         return candidates
 
@@ -426,16 +439,15 @@ class LLMClient:
         gemini_keys = self._get_gemini_keys() if provider == "gemini" else []
         is_groq = provider == "openai_compatible" and "groq.com" in self.openai_base_url.lower()
         use_json_mode = not is_groq
-        groq_fallbacks = [
-            m for m in ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]
-            if m
-        ]
+        all_groq_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "allam-2-7b"]
+        groq_fallbacks = [m for m in all_groq_models if m not in _EXHAUSTED_GROQ_MODELS] or all_groq_models
 
         max_attempts = max(self.network_retries + 1, len(groq_fallbacks) * 4 if is_groq else (self.network_retries + 1))
         for net_attempt in range(max_attempts):
             if is_groq and groq_fallbacks:
-                target_model = groq_fallbacks[self._groq_model_idx % len(groq_fallbacks)]
-                self._groq_model_idx = (self._groq_model_idx + 1) % len(groq_fallbacks)
+                active_pool = [m for m in groq_fallbacks if m not in _EXHAUSTED_GROQ_MODELS] or groq_fallbacks
+                target_model = active_pool[self._groq_model_idx % len(active_pool)]
+                self._groq_model_idx = (self._groq_model_idx + 1) % len(active_pool)
             try:
                 if provider == "ollama":
                     url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
@@ -473,20 +485,22 @@ class LLMClient:
                     api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY", "")
                     url = f"{self.openai_base_url.rstrip('/')}/chat/completions"
                     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+                    user_text = (prompt + "\n/no_think") if "qwen" in target_model.lower() else prompt
                     payload = {
                         "model": target_model,
                         "messages": [
                             {
                                 "role": "system",
                                 "content": (
-                                    "Return ONLY a valid JSON object matching this JSON schema (no thinking/prose, /no_think):\n"
+                                    "Return ONLY a valid flat JSON instance matching this schema "
+                                    "(NEVER return the schema definition itself with 'properties' or 'description'):\n"
                                     + json.dumps(json_schema)
                                 ),
                             },
-                            {"role": "user", "content": prompt + "\n/no_think"},
+                            {"role": "user", "content": user_text},
                         ],
                         "temperature": temp,
-                        "max_tokens": 1400,
+                        "max_tokens": 900,
                     }
                     if use_json_mode:
                         payload["response_format"] = {"type": "json_object"}
@@ -555,6 +569,13 @@ class LLMClient:
                     continue
 
                 is_transient = status_code in TRANSIENT_HTTP_CODES
+                if is_groq and status_code == 429 and ("tokens per day" in err_body.lower() or "(tpd)" in err_body.lower()):
+                    _EXHAUSTED_GROQ_MODELS.add(target_model)
+                    remaining_groq = [m for m in groq_fallbacks if m not in _EXHAUSTED_GROQ_MODELS]
+                    if remaining_groq:
+                        net_retries_used += 1
+                        self.telemetry.network_retries += 1
+                        continue
                 if provider == "gemini" and len(gemini_keys) > 1 and (is_transient or status_code in {401, 403}):
                     self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)
                 if not is_transient or net_attempt >= max_attempts - 1:

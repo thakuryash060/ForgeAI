@@ -486,6 +486,13 @@ with tab_factory:
             if uploaded_docs:
                 upload_target = RUNS_DIR / "custom_uploaded_docs"
                 upload_target.mkdir(parents=True, exist_ok=True)
+                current_names = {uf.name for uf in uploaded_docs}
+                for stale in upload_target.iterdir():
+                    if stale.is_file() and stale.name not in current_names:
+                        try:
+                            stale.unlink()
+                        except Exception:
+                            pass
                 for uf in uploaded_docs:
                     (upload_target / uf.name).write_bytes(uf.getvalue())
                 default_docs = "runs/custom_uploaded_docs"
