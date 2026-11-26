@@ -4,10 +4,10 @@
       "claim_id": "claim_01",
       "claim_text": "I need an assistant that calculates personal state and federal payroll tax withholdings",
       "status": "unsupported",
-      "max_retrieval_score": 0.2821,
+      "max_retrieval_score": 0.2383,
       "supporting_sources": [],
-      "evidence_snippet": "[Overview] brid and Remote Work Eligibility Shore personnel may work remotely up to 2 days per week after successfully completing their 90-day probationary period. All remote staff",
-      "rationale": "Retrieval score (0.28) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'I need an assistant that calculates personal state and federal payroll tax withholdings'."
+      "evidence_snippet": "[2 days per week after successfully completing their 90-day] 2 days per week after successfully completing their 90-day probationary period. All remote staff must remain reachable ",
+      "rationale": "Retrieval score (0.24 vs threshold 0.18) or domain term coverage (17% in corpus, 17% in top chunk) is insufficient. The provided documents do not support 'I need an assistant that calculates personal state and federal payroll tax withholdings'."
     },
     {
       "claim_id": "claim_02",
@@ -15,26 +15,26 @@
       "status": "unsupported",
       "max_retrieval_score": 0.0,
       "supporting_sources": [],
-      "evidence_snippet": "[Overview] only permitted for accrued balances upon final termination or resignation. Shore employees with at least 4 years of continuous service may apply for up to 60 calendar da",
-      "rationale": "Retrieval score (0.00) and domain term coverage (0%) are below threshold (0.18). Documents do not cover 'provides live NASDAQ stock price trading alerts'."
+      "evidence_snippet": "[Least / Calendar / Days (Part 5)] . Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written",
+      "rationale": "Retrieval score (0.00 vs threshold 0.18) or domain term coverage (0% in corpus, 0% in top chunk) is insufficient. The provided documents do not support 'provides live NASDAQ stock price trading alerts'."
     },
     {
       "claim_id": "claim_03",
       "claim_text": "drafts court litigation lawsuits against port authorities",
       "status": "unsupported",
-      "max_retrieval_score": 0.2361,
+      "max_retrieval_score": 0.2003,
       "supporting_sources": [],
-      "evidence_snippet": "[Overview] he Compliance Portal within 5 business days and either declined or surrendered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employm",
-      "rationale": "Retrieval score (0.24) and domain term coverage (29%) are below threshold (0.18). Documents do not cover 'drafts court litigation lawsuits against port authorities'."
+      "evidence_snippet": "[Shore / Staff / Remote (Part 3)] ndered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employment Shore staff and their immediate household mem",
+      "rationale": "Retrieval score (0.20 vs threshold 0.18) or domain term coverage (29% in corpus, 14% in top chunk) is insufficient. The provided documents do not support 'drafts court litigation lawsuits against port authorities'."
     },
     {
       "claim_id": "claim_04",
       "claim_text": "diagnoses occupational medical prescriptions",
       "status": "unsupported",
-      "max_retrieval_score": 0.3004,
+      "max_retrieval_score": 0.2903,
       "supporting_sources": [],
-      "evidence_snippet": "[Overview] March 31 of the following year or they automatically expire. Section 2. Sick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid s",
-      "rationale": "Retrieval score (0.30) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'diagnoses occupational medical prescriptions'."
+      "evidence_snippet": "[ick Leave and Medical Certification] ick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Any sick lea",
+      "rationale": "Retrieval score (0.29 vs threshold 0.18) or domain term coverage (25% in corpus, 25% in top chunk) is insufficient. The provided documents do not support 'diagnoses occupational medical prescriptions'."
     }
   ],
   "supported_count": 0,

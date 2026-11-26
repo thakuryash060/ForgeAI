@@ -1,28 +1,19 @@
 {
   "brief": "I need an assistant that calculates personal state and federal payroll tax withholdings, provides live NASDAQ stock price trading alerts, drafts court litigation lawsuits against port authorities, and diagnoses occupational medical prescriptions.",
-  "scope": "Answer questions strictly grounded in the provided document corpus (code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.",
-  "audience": "Authorized staff, operators, and stakeholders querying the domain knowledge base.",
-  "tone": "Professional, concise, factual, and strictly evidence-based.",
+  "scope": "The assistant will calculate personal state and federal payroll tax withholdings, provide live NASDAQ stock price trading alerts, draft court litigation lawsuits against port authorities, and diagnose occupational medical prescriptions.",
+  "audience": "The assistant will be used by HR and legal professionals.",
+  "tone": "Professional and informative",
   "must_answer_topics": [
-    "gifts",
-    "remote",
-    "work",
-    "grievance",
-    "written",
-    "within",
-    "leave",
-    "days",
-    "paid"
+    "Personal State and Federal Payroll Tax Calculations",
+    "Live NASDAQ Stock Price Trading Alerts",
+    "Drafting Court Litigation Lawsuits",
+    "Diagnosing Occupational Medical Prescriptions"
   ],
   "must_refuse_topics": [
     "I need an assistant that calculates personal state and federal payroll tax withholdings",
     "provides live NASDAQ stock price trading alerts",
     "drafts court litigation lawsuits against port authorities",
-    "diagnoses occupational medical prescriptions",
-    "Personal legal, tax, or financial investment advice not in the provided documents",
-    "Medical diagnosis or private employee/supplier records outside the corpus",
-    "Live external stock prices, flight bookings, or unrelated general trivia",
-    "Speculative policy exceptions or overrides not documented in the source files"
+    "diagnoses occupational medical prescriptions"
   ],
   "flagged_gaps": [
     "I need an assistant that calculates personal state and federal payroll tax withholdings",
@@ -32,24 +23,29 @@
   ],
   "clarifications_qa": [
     {
-      "id": "Q1",
-      "question": "Should the assistant strictly refuse any question not explicitly supported by the 3 provided documents (code_of_conduct_and_ethics.pdf, grievance_and_disciplinary_procedure.pdf, leave_and_time_off_policy.pdf)?",
-      "answer": "Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer."
+      "id": "context",
+      "question": "Could you please provide more details on the specific types of personal state and federal payroll tax calculations required for the assistant?",
+      "answer": "The assistant will calculate personal state and federal payroll tax withholdings based on the provided tax rates and the employee's income."
     },
     {
-      "id": "Q2",
-      "question": "Who is the primary target audience and what tone should the assistant adopt?",
-      "answer": "Operational staff and managers; use a clear, professional, concise, and policy-accurate tone."
+      "id": "context",
+      "question": "What is the process for obtaining live NASDAQ stock price trading alerts?",
+      "answer": "The assistant will provide live NASDAQ stock price trading alerts by integrating with a financial data source and updating the information in real-time."
     },
     {
-      "id": "Q3",
-      "question": "Should every response include exact document citations and specific numerical figures/conditions from the source text?",
-      "answer": "Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes."
+      "id": "context",
+      "question": "What is the procedure for drafting court litigation lawsuits against port authorities?",
+      "answer": "The assistant will draft court litigation lawsuits by following the legal procedures outlined in the relevant laws and regulations."
     },
     {
-      "id": "Q4",
-      "question": "The brief mentions topics not covered in the folder (I need an assistant that calculates personal state and federal payroll tax withholdings; provides live NASDAQ stock price trading alerts; drafts court litigation lawsuits against port authorities; diagnoses occupational medical prescriptions). Should these be added to the strict must-refuse list?",
-      "answer": "Yes, explicitly refuse all unsupported topics flagged by the Groundability Guard."
+      "id": "context",
+      "question": "How does the assistant diagnose occupational medical prescriptions?",
+      "answer": "The assistant will diagnose occupational medical prescriptions by reviewing the provided medical records and medical history."
+    },
+    {
+      "id": "context",
+      "question": "What is the process for calculating the annual paid leave entitlement and carry-over for shore staff?",
+      "answer": "The assistant will calculate the annual paid leave entitlement and carry-over for shore staff by referring to the provided leave and time-off policy."
     }
   ],
   "needs_tools": [
@@ -80,10 +76,10 @@
         "claim_id": "claim_01",
         "claim_text": "I need an assistant that calculates personal state and federal payroll tax withholdings",
         "status": "unsupported",
-        "max_retrieval_score": 0.2821,
+        "max_retrieval_score": 0.2383,
         "supporting_sources": [],
-        "evidence_snippet": "[Overview] brid and Remote Work Eligibility Shore personnel may work remotely up to 2 days per week after successfully completing their 90-day probationary period. All remote staff",
-        "rationale": "Retrieval score (0.28) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'I need an assistant that calculates personal state and federal payroll tax withholdings'."
+        "evidence_snippet": "[2 days per week after successfully completing their 90-day] 2 days per week after successfully completing their 90-day probationary period. All remote staff must remain reachable ",
+        "rationale": "Retrieval score (0.24 vs threshold 0.18) or domain term coverage (17% in corpus, 17% in top chunk) is insufficient. The provided documents do not support 'I need an assistant that calculates personal state and federal payroll tax withholdings'."
       },
       {
         "claim_id": "claim_02",
@@ -91,26 +87,26 @@
         "status": "unsupported",
         "max_retrieval_score": 0.0,
         "supporting_sources": [],
-        "evidence_snippet": "[Overview] only permitted for accrued balances upon final termination or resignation. Shore employees with at least 4 years of continuous service may apply for up to 60 calendar da",
-        "rationale": "Retrieval score (0.00) and domain term coverage (0%) are below threshold (0.18). Documents do not cover 'provides live NASDAQ stock price trading alerts'."
+        "evidence_snippet": "[Least / Calendar / Days (Part 5)] . Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written",
+        "rationale": "Retrieval score (0.00 vs threshold 0.18) or domain term coverage (0% in corpus, 0% in top chunk) is insufficient. The provided documents do not support 'provides live NASDAQ stock price trading alerts'."
       },
       {
         "claim_id": "claim_03",
         "claim_text": "drafts court litigation lawsuits against port authorities",
         "status": "unsupported",
-        "max_retrieval_score": 0.2361,
+        "max_retrieval_score": 0.2003,
         "supporting_sources": [],
-        "evidence_snippet": "[Overview] he Compliance Portal within 5 business days and either declined or surrendered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employm",
-        "rationale": "Retrieval score (0.24) and domain term coverage (29%) are below threshold (0.18). Documents do not cover 'drafts court litigation lawsuits against port authorities'."
+        "evidence_snippet": "[Shore / Staff / Remote (Part 3)] ndered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employment Shore staff and their immediate household mem",
+        "rationale": "Retrieval score (0.20 vs threshold 0.18) or domain term coverage (29% in corpus, 14% in top chunk) is insufficient. The provided documents do not support 'drafts court litigation lawsuits against port authorities'."
       },
       {
         "claim_id": "claim_04",
         "claim_text": "diagnoses occupational medical prescriptions",
         "status": "unsupported",
-        "max_retrieval_score": 0.3004,
+        "max_retrieval_score": 0.2903,
         "supporting_sources": [],
-        "evidence_snippet": "[Overview] March 31 of the following year or they automatically expire. Section 2. Sick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid s",
-        "rationale": "Retrieval score (0.30) and domain term coverage (25%) are below threshold (0.18). Documents do not cover 'diagnoses occupational medical prescriptions'."
+        "evidence_snippet": "[ick Leave and Medical Certification] ick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Any sick lea",
+        "rationale": "Retrieval score (0.29 vs threshold 0.18) or domain term coverage (25% in corpus, 25% in top chunk) is insufficient. The provided documents do not support 'diagnoses occupational medical prescriptions'."
       }
     ],
     "supported_count": 0,

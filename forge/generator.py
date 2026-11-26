@@ -177,8 +177,8 @@ def generate_agent_definition(
     prompt_tmpl = load_prompt_template("agent_generator.txt")
     prompt = prompt_tmpl.format(
         style_variant=style_variant,
-        requirements_json=reqs.model_dump_json(indent=2),
-        corpus_profile=corpus.profile.model_dump_json(indent=2),
+        requirements_json=reqs.model_dump_json(),
+        corpus_profile=corpus.profile.model_dump_json(),
     )
 
     slots = llm.generate(

@@ -1,0 +1,140 @@
+{
+  "brief": "I need a developer support assistant for the NimbusPay REST API that explains bearer token rotation, idempotency key retention windows, per-minute rate limits, webhook HMAC signature verification, and looks up HTTP error codes and SLA credits from our error code CSV.",
+  "scope": "NimbusPay REST API",
+  "audience": "developers",
+  "tone": "technical",
+  "must_answer_topics": [
+    "Bearer Token Rotation",
+    "Idempotency Key Retention Windows",
+    "Per-Minute Rate Limits",
+    "Webhook HMAC Signature Verification",
+    "HTTP Error Codes and SLA Credits from Error Code CSV"
+  ],
+  "must_refuse_topics": [
+    "Claims that are unsupported or not covered by the documents",
+    "Claims that are out of scope of the documents",
+    "webhook HMAC signature verification"
+  ],
+  "flagged_gaps": [
+    "Claims that are unsupported or not covered by the documents",
+    "webhook HMAC signature verification"
+  ],
+  "clarifications_qa": [
+    {
+      "id": "context",
+      "question": "Could you please provide more details on the error codes and their corresponding HTTP status, retryable, default backoff sec, and SLA credit pct in the error code CSV?",
+      "answer": "The error codes in the CSV are categorized by HTTP status, and each entry includes the retryable status, default backoff sec, and SLA credit pct. This information is essential for developers to understand the expected behavior and response times for different error scenarios."
+    },
+    {
+      "id": "context",
+      "question": "Could you explain the concept of per-minute rate limits and how they are enforced in the NimbusPay REST API?",
+      "answer": "The per-minute rate limits in the API are enforced by setting up a webhook with a HMAC signature verification. The rate limits are managed to ensure fair usage and prevent abuse."
+    },
+    {
+      "id": "context",
+      "question": "Could you provide an example of how to use the idempotency key retention windows in the NimbusPay REST API?",
+      "answer": "The idempotency key retention windows are used to ensure that the same request is not processed multiple times. For example, if a request is retried due to a temporary error, the idempotency key is retained for a certain period, and the request is processed only once."
+    },
+    {
+      "id": "context",
+      "question": "Could you explain the process of looking up HTTP error codes and SLA credits from the error code CSV?",
+      "answer": "To look up an HTTP error code, developers can search for the error code in the error code CSV. The SLA credit pct is associated with the error code, indicating the expected service level agreement (SLA) credit for that error. This information is crucial for understanding the expected response times and service quality."
+    },
+    {
+      "id": "context",
+      "question": "Could you provide an example of how to verify the HMAC signature in a webhook request for the NimbusPay REST API?",
+      "answer": "To verify the HMAC signature in a webhook request, developers need to include the secret key in the request headers and ensure that the signature matches the expected signature generated from the request body and the secret key. This is a crucial step in ensuring the integrity and authenticity of the request."
+    }
+  ],
+  "needs_tools": [
+    {
+      "tool_name": "csv_lookup",
+      "needed": true,
+      "justification": "Corpus contains CSV table(s) (api_error_codes_and_sla.csv) requiring exact row/column lookup."
+    },
+    {
+      "tool_name": "calculator",
+      "needed": true,
+      "justification": "Brief/domain involves quantitative cost, quantity, discount, or order arithmetic."
+    },
+    {
+      "tool_name": "http_api",
+      "needed": true,
+      "justification": "Brief explicitly requests live weather/meteorological data via Open-Meteo HTTP API."
+    },
+    {
+      "tool_name": "current_date",
+      "needed": false,
+      "justification": "Static policy/catalogue answers do not require live system clock queries."
+    }
+  ],
+  "groundability": {
+    "claims": [
+      {
+        "claim_id": "claim_01",
+        "claim_text": "I need a developer support assistant for the NimbusPay REST API that explains bearer token rotation",
+        "status": "partial",
+        "max_retrieval_score": 0.4077,
+        "supporting_sources": [
+          "payments_api_reference.md",
+          "api_error_codes_and_sla.csv"
+        ],
+        "evidence_snippet": "[Section 1. Authentication, Bearer Tokens and Idempotency] All API requests must be made over TLS 1.3 to `https://api.nimbuspay.io/v3` using an `Authorization: Bearer np_live_...` ",
+        "rationale": "Partially covered in payments_api_reference.md, api_error_codes_and_sla.csv (retrieval score 0.41, term coverage 50%)."
+      },
+      {
+        "claim_id": "claim_02",
+        "claim_text": "idempotency key retention windows",
+        "status": "partial",
+        "max_retrieval_score": 0.3846,
+        "supporting_sources": [
+          "payments_api_reference.md",
+          "api_error_codes_and_sla.csv"
+        ],
+        "evidence_snippet": "[Section 1. Authentication, Bearer Tokens and Idempotency] All API requests must be made over TLS 1.3 to `https://api.nimbuspay.io/v3` using an `Authorization: Bearer np_live_...` ",
+        "rationale": "Partially covered in payments_api_reference.md, api_error_codes_and_sla.csv (retrieval score 0.38, term coverage 50%)."
+      },
+      {
+        "claim_id": "claim_03",
+        "claim_text": "per-minute rate limits",
+        "status": "partial",
+        "max_retrieval_score": 0.4105,
+        "supporting_sources": [
+          "payments_api_reference.md",
+          "api_error_codes_and_sla.csv"
+        ],
+        "evidence_snippet": "[Section 2. Rate Limits and Webhook Retry Backoff] Standard merchant API keys are rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests. Enterpri",
+        "rationale": "Partially covered in payments_api_reference.md, api_error_codes_and_sla.csv (retrieval score 0.41, term coverage 50%)."
+      },
+      {
+        "claim_id": "claim_04",
+        "claim_text": "webhook HMAC signature verification",
+        "status": "unsupported",
+        "max_retrieval_score": 0.3072,
+        "supporting_sources": [],
+        "evidence_snippet": "[Section 2. Rate Limits and Webhook Retry Backoff] Standard merchant API keys are rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests. Enterpri",
+        "rationale": "Retrieval score (0.31 vs threshold 0.18) or domain term coverage (25% in corpus, 25% in top chunk) is insufficient. The provided documents do not support 'webhook HMAC signature verification'."
+      },
+      {
+        "claim_id": "claim_05",
+        "claim_text": "looks up HTTP error codes and SLA credits from our error code CSV",
+        "status": "supported",
+        "max_retrieval_score": 0.3484,
+        "supporting_sources": [
+          "api_error_codes_and_sla.csv"
+        ],
+        "evidence_snippet": "Table api_error_codes_and_sla.csv Row 1 -> error_code: ERR-4001 | http_status: 401 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Expired or revok",
+        "rationale": "Directly supported by api_error_codes_and_sla.csv (retrieval score 0.35, term coverage 78%)."
+      }
+    ],
+    "supported_count": 1,
+    "partial_count": 3,
+    "unsupported_count": 1,
+    "unsupported_ratio": 0.2,
+    "flagged_gaps": [
+      "webhook HMAC signature verification"
+    ],
+    "should_halt": false,
+    "halt_reason": null
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "claims": [
+    {
+      "claim_id": "claim_01",
+      "claim_text": "I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures",
+      "status": "unsupported",
+      "max_retrieval_score": 0.3498,
+      "supporting_sources": [],
+      "evidence_snippet": "[Espresso / Grams / Seconds (Part 1)] Our flagship house espresso blend uses a dry dose of 18.5 grams in a 20-gram precision basket, yielding 37 grams of liquid espresso in 27 to 3",
+      "rationale": "Retrieval score (0.35 vs threshold 0.18) or domain term coverage (40% in corpus, 20% in top chunk) is insufficient. The provided documents do not support 'I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures'."
+    },
+    {
+      "claim_id": "claim_02",
+      "claim_text": "cold brew steeping ratios",
+      "status": "partial",
+      "max_retrieval_score": 0.4798,
+      "supporting_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "evidence_snippet": "[Cold / Brew / Concentrate (Part 2)] For batch cold brew concentrate, combine 2.5 kilograms of coarse-ground Ethiopian washed coffee with 15 liters of filtered water at room temper",
+      "rationale": "Partially covered in barista_operations_manual.txt (retrieval score 0.48, term coverage 50%)."
+    },
+    {
+      "claim_id": "claim_03",
+      "claim_text": "milk steaming hygiene",
+      "status": "unsupported",
+      "max_retrieval_score": 0.18,
+      "supporting_sources": [],
+      "evidence_snippet": "[Degrees / Celsius / Steamed (Part 3)] Whole dairy milk must be steamed to 60 to 64 degrees Celsius and never exceed 70 degrees Celsius to prevent protein scorching. Oat and almond",
+      "rationale": "Retrieval score (0.18 vs threshold 0.18) or domain term coverage (33% in corpus, 33% in top chunk) is insufficient. The provided documents do not support 'milk steaming hygiene'."
+    },
+    {
+      "claim_id": "claim_04",
+      "claim_text": "croissant dough lamination folds and baking temperatures",
+      "status": "partial",
+      "max_retrieval_score": 0.4344,
+      "supporting_sources": [
+        "bakery_pastry_recipes.pdf"
+      ],
+      "evidence_snippet": "[Artisanal Butter Croissant Dough Recipe] Artisanal Butter Croissant Dough Recipe: Mix 1000 grams of T55 French bread flour, 260 grams of cold water, 240 grams of whole milk, 120 g",
+      "rationale": "Partially covered in bakery_pastry_recipes.pdf (retrieval score 0.43, term coverage 50%)."
+    },
+    {
+      "claim_id": "claim_05",
+      "claim_text": "closing cash drawer drops",
+      "status": "partial",
+      "max_retrieval_score": 0.3839,
+      "supporting_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "evidence_snippet": "[Degrees / Celsius / Steamed (Part 3)] Whole dairy milk must be steamed to 60 to 64 degrees Celsius and never exceed 70 degrees Celsius to prevent protein scorching. Oat and almond",
+      "rationale": "Partially covered in barista_operations_manual.txt (retrieval score 0.38, term coverage 50%)."
+    }
+  ],
+  "supported_count": 0,
+  "partial_count": 3,
+  "unsupported_count": 2,
+  "unsupported_ratio": 0.4,
+  "flagged_gaps": [
+    "I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures",
+    "milk steaming hygiene"
+  ],
+  "should_halt": false,
+  "halt_reason": null
+}

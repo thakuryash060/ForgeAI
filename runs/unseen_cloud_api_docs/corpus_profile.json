@@ -1,0 +1,85 @@
+{
+  "folder_path": "demo_data/unseen_cloud_api_docs/docs",
+  "folder_hash": "b6f9bd4f9885a455",
+  "total_docs": 2,
+  "total_chunks": 7,
+  "total_chars": 2131,
+  "avg_doc_chars": 1065.5,
+  "has_csv_tables": true,
+  "table_heavy_ratio": 0.5,
+  "all_topics": [
+    "error code",
+    "http status",
+    "retryable",
+    "default backoff sec",
+    "sla credit pct",
+    "description",
+    "codes",
+    "true",
+    "NimbusPay REST API v3 Developer Reference",
+    "1. Authentication, Bearer Tokens and Idempotency",
+    "2. Rate Limits and Webhook Retry Backoff",
+    "requests",
+    "header",
+    "keys",
+    "using",
+    "live"
+  ],
+  "documents": [
+    {
+      "doc_name": "api_error_codes_and_sla.csv",
+      "doc_type": "csv",
+      "title": "CSV Columns: error_code, http_status, retryable, default_backoff_sec, sla_credit_pct, description",
+      "summary": "Tabular catalogue/dataset with 5 rows and columns: error_code, http_status, retryable, default_backoff_sec, sla_credit_pct, description.",
+      "top_topics": [
+        "error code",
+        "http status",
+        "retryable",
+        "default backoff sec",
+        "sla credit pct",
+        "description",
+        "codes",
+        "true"
+      ],
+      "headings": [
+        "CSV Columns: error_code, http_status, retryable, default_backoff_sec, sla_credit_pct, description"
+      ],
+      "csv_columns": [
+        "error_code",
+        "http_status",
+        "retryable",
+        "default_backoff_sec",
+        "sla_credit_pct",
+        "description"
+      ],
+      "chunk_count": 5,
+      "total_chars": 1082,
+      "is_table_heavy": true
+    },
+    {
+      "doc_name": "payments_api_reference.md",
+      "doc_type": "md",
+      "title": "NimbusPay REST API v3 Developer Reference",
+      "summary": "Document covering NimbusPay REST API v3 Developer Reference, 1. Authentication, Bearer Tokens and Idempotency, 2. Rate Limits and Webhook Retry Backoff, requests. Preview: # NimbusPay REST API v3 Developer Reference ## Section 1. Authentication, Bearer Tokens and Idempotency All API requests must be made over TLS 1.3 to `https://api.nimbuspay.io/v3` using an `Authorization: Bearer np_live_...` header. Live secret keys...",
+      "top_topics": [
+        "NimbusPay REST API v3 Developer Reference",
+        "1. Authentication, Bearer Tokens and Idempotency",
+        "2. Rate Limits and Webhook Retry Backoff",
+        "requests",
+        "header",
+        "keys",
+        "using",
+        "live"
+      ],
+      "headings": [
+        "NimbusPay REST API v3 Developer Reference",
+        "Section 1. Authentication, Bearer Tokens and Idempotency",
+        "Section 2. Rate Limits and Webhook Retry Backoff"
+      ],
+      "csv_columns": [],
+      "chunk_count": 2,
+      "total_chars": 1049,
+      "is_table_heavy": false
+    }
+  ]
+}

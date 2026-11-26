@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
+from pydantic import BaseModel, Field
 
 from forge.ingest import IngestedCorpus
 from forge.llm import LLMClient, load_prompt_template
@@ -17,6 +18,15 @@ from forge.schemas import (
 )
 
 MAX_INTAKE_QUESTIONS = 5
+
+
+class _RequirementsDraft(BaseModel):
+    scope: str
+    audience: str
+    tone: str
+    must_answer_topics: List[str] = Field(default_factory=list)
+    must_refuse_topics: List[str] = Field(default_factory=list)
+    flagged_gaps: List[str] = Field(default_factory=list)
 
 
 def infer_tool_needs(brief: str, corpus: IngestedCorpus) -> List[ToolNeedSpec]:
@@ -149,7 +159,7 @@ def propose_clarifying_questions(
     prompt_tmpl = load_prompt_template("intake_questions.txt")
     prompt = prompt_tmpl.format(
         brief=brief,
-        corpus_profile=corpus.profile.model_dump_json(indent=2),
+        corpus_profile=corpus.profile.model_dump_json(),
     )
 
     q_list = llm.generate(
@@ -204,7 +214,7 @@ def run_intake_interviewer(
 
     tool_needs = infer_tool_needs(brief=brief, corpus=corpus)
 
-    def _fallback_requirements() -> Requirements:
+    def _fallback_requirements() -> _RequirementsDraft:
         supported_claims = [
             c.claim_text for c in groundability.claims if c.status in ("supported", "partial")
         ]
@@ -228,8 +238,7 @@ def run_intake_interviewer(
         must_refuse = list(dict.fromkeys(groundability.flagged_gaps + default_refusals))
 
         doc_list_str = ", ".join(d.doc_name for d in corpus.profile.documents)
-        return Requirements(
-            brief=brief,
+        return _RequirementsDraft(
             scope=(
                 f"Answer questions strictly grounded in the provided document corpus ({doc_list_str}). "
                 f"Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries."
@@ -239,24 +248,33 @@ def run_intake_interviewer(
             must_answer_topics=must_answer,
             must_refuse_topics=must_refuse,
             flagged_gaps=groundability.flagged_gaps,
-            clarifications_qa=qa_pairs,
-            needs_tools=tool_needs,
-            groundability=groundability,
         )
 
     prompt_tmpl = load_prompt_template("intake_synthesize.txt")
     prompt = prompt_tmpl.format(
         brief=brief,
-        qa_pairs=json.dumps(qa_pairs, indent=2),
-        groundability_json=groundability.model_dump_json(indent=2),
-        corpus_profile=corpus.profile.model_dump_json(indent=2),
+        qa_pairs=json.dumps(qa_pairs),
+        groundability_json=groundability.model_dump_json(),
+        corpus_profile=corpus.profile.model_dump_json(),
     )
 
-    reqs = llm.generate(
-        schema=Requirements,
+    draft = llm.generate(
+        schema=_RequirementsDraft,
         prompt=prompt,
         stage="intake_synthesize",
         fallback_fn=_fallback_requirements,
+    )
+    reqs = Requirements(
+        brief=brief,
+        scope=draft.scope,
+        audience=draft.audience,
+        tone=draft.tone,
+        must_answer_topics=draft.must_answer_topics,
+        must_refuse_topics=draft.must_refuse_topics,
+        flagged_gaps=list(draft.flagged_gaps),
+        clarifications_qa=qa_pairs,
+        needs_tools=tool_needs,
+        groundability=groundability,
     )
 
     # Deterministically enforce groundability gaps and strict tool hygiene on the synthesized requirements
@@ -265,9 +283,6 @@ def run_intake_interviewer(
             reqs.flagged_gaps.append(gap)
         if gap not in reqs.must_refuse_topics:
             reqs.must_refuse_topics.append(gap)
-    reqs.needs_tools = tool_needs
-    reqs.groundability = groundability
-    reqs.clarifications_qa = qa_pairs
     return reqs
 
 

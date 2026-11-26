@@ -1,42 +1,46 @@
 {
   "brief": "I need a charterparty legal assistant that answers questions on laytime commencement, demurrage rates, despatch discounts, and force majeure notice deadlines from our standard voyage charter handbook.",
-  "scope": "Answer questions strictly grounded in the provided document corpus (voyage_charter_rules.md). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.",
-  "audience": "Authorized staff, operators, and stakeholders querying the domain knowledge base.",
-  "tone": "Professional, concise, factual, and strictly evidence-based.",
+  "scope": "legal assistant for charterparty questions",
+  "audience": "charterers and lessors",
+  "tone": "informative",
   "must_answer_topics": [
-    "I need a charterparty legal assistant that answers questions on laytime commencement",
-    "demurrage rates",
-    "despatch discounts",
-    "force majeure notice deadlines from our standard voyage charter handbook",
     "Standard Voyage Charterparty Laytime & Demurrage Rules",
-    "Section 1. Notice of Readiness (NOR) and Laytime Commencement",
-    "Section 2. Demurrage Rates and Despatch Settlement",
-    "Section 3. Force Majeure Notice Deadlines",
     "1. Notice of Readiness (NOR) and Laytime Commencement",
-    "2. Demurrage Rates and Despatch Settlement"
+    "2. Demurrage Rates and Despatch Settlement",
+    "3. Force Majeure Notice Deadlines"
   ],
   "must_refuse_topics": [
-    "Personal legal, tax, or financial investment advice not in the provided documents",
-    "Medical diagnosis or private employee/supplier records outside the corpus",
-    "Live external stock prices, flight bookings, or unrelated general trivia",
-    "Speculative policy exceptions or overrides not documented in the source files"
+    "out-of-scope domains",
+    "unsupported claims"
   ],
-  "flagged_gaps": [],
+  "flagged_gaps": [
+    "claims"
+  ],
   "clarifications_qa": [
     {
-      "id": "Q1",
-      "question": "Should the assistant strictly refuse any question not explicitly supported by the 1 provided documents (voyage_charter_rules.md)?",
-      "answer": "Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer."
+      "id": "default",
+      "question": "Could you provide an example of a laytime commencement clause from the standard voyage charterparty?",
+      "answer": "Certainly, a typical laytime commencement clause might look like this: 'The laytime shall commence on the first day of the voyage and shall be calculated from the time of the vessel's departure from the port of loading until the vessel's arrival at the port of discharge.'"
     },
     {
-      "id": "Q2",
-      "question": "Who is the primary target audience and what tone should the assistant adopt?",
-      "answer": "Operational staff and managers; use a clear, professional, concise, and policy-accurate tone."
+      "id": "default",
+      "question": "What is the difference between demurrage rates and despatch settlement, and how are they calculated?",
+      "answer": "Demurrage rates are the charges for delay in loading or unloading, while despatch settlement is the payment for the time and expenses incurred in the delivery of goods. The rates are typically calculated based on a percentage of the freight or a fixed amount per hour."
     },
     {
-      "id": "Q3",
-      "question": "Should every response include exact document citations and specific numerical figures/conditions from the source text?",
-      "answer": "Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes."
+      "id": "default",
+      "question": "What is the significance of force majeure notice deadlines in a charterparty, and how are they determined?",
+      "answer": "Force majeure notice deadlines are the time limits within which the charterer must provide a notice of force majeure to the lessor. These deadlines are determined by the charterparty and are crucial for the charterer's rights to claim force majeure."
+    },
+    {
+      "id": "default",
+      "question": "How are laytime and demurrage rates typically determined in a standard voyage charterparty?",
+      "answer": "Laytime and demurrage rates are usually determined based on the terms specified in the charterparty, which may include a fixed period of laytime and a rate for demurrage. The rates are often calculated based on the vessel's speed and the distance of the voyage."
+    },
+    {
+      "id": "default",
+      "question": "What is the process for tendering a notice of readiness (NOR) in a standard voyage charterparty?",
+      "answer": "The process for tendering a notice of readiness (NOR) typically involves the charterer providing the lessor with a written notice that the vessel is ready for loading or unloading. The notice must be tendered between 08:00 and 17:00 local port time Monday through Friday."
     }
   ],
   "needs_tools": [
@@ -67,49 +71,49 @@
         "claim_id": "claim_01",
         "claim_text": "I need a charterparty legal assistant that answers questions on laytime commencement",
         "status": "partial",
-        "max_retrieval_score": 0.3482,
+        "max_retrieval_score": 0.2815,
         "supporting_sources": [
           "voyage_charter_rules.md"
         ],
         "evidence_snippet": "[Section 1. Notice of Readiness (NOR) and Laytime Commencement] Valid Notice of Readiness (NOR) may be tendered between 08:00 and 17:00 local port time Monday through Saturday. Lay",
-        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.35, term coverage 33%)."
+        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.28, term coverage 40%)."
       },
       {
         "claim_id": "claim_02",
         "claim_text": "demurrage rates",
         "status": "supported",
-        "max_retrieval_score": 0.5593,
+        "max_retrieval_score": 0.5178,
         "supporting_sources": [
           "voyage_charter_rules.md"
         ],
         "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
-        "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.56, term coverage 100%)."
+        "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.52, term coverage 100%)."
       },
       {
         "claim_id": "claim_03",
         "claim_text": "despatch discounts",
-        "status": "supported",
-        "max_retrieval_score": 0.3339,
+        "status": "partial",
+        "max_retrieval_score": 0.2984,
         "supporting_sources": [
           "voyage_charter_rules.md"
         ],
         "evidence_snippet": "[Section 2. Demurrage Rates and Despatch Settlement] If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despa",
-        "rationale": "Directly supported by voyage_charter_rules.md (retrieval score 0.33, term coverage 50%)."
+        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.30, term coverage 50%)."
       },
       {
         "claim_id": "claim_04",
         "claim_text": "force majeure notice deadlines from our standard voyage charter handbook",
         "status": "partial",
-        "max_retrieval_score": 0.6402,
+        "max_retrieval_score": 0.5744,
         "supporting_sources": [
           "voyage_charter_rules.md"
         ],
         "evidence_snippet": "[Section 3. Force Majeure Notice Deadlines] Any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
-        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.64, term coverage 44%)."
+        "rationale": "Partially covered in voyage_charter_rules.md (retrieval score 0.57, term coverage 50%)."
       }
     ],
-    "supported_count": 2,
-    "partial_count": 2,
+    "supported_count": 1,
+    "partial_count": 3,
     "unsupported_count": 0,
     "unsupported_ratio": 0.0,
     "flagged_gaps": [],

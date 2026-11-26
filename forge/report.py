@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from forge.critic import classify_failure
 from forge.ingest import IngestedCorpus
@@ -25,8 +25,8 @@ def run_sabotage_sanity_check(
     llm: LLMClient,
 ) -> Dict[str, Any]:
     """
-    Phase 9 Anti-Inflation Sabotage Check:
-    Deliberately strips context and returns a generic ungrounded answer across the evaluation set
+    Phase 9 Anti-Inflation Context-Removal Sabotage Check:
+    Deliberately strips retrieved context and citations across the evaluation set
     to confirm that the Judge's pass rate drops sharply (proving the Judge is not rubber-stamping 100%).
     """
     sabotaged_passed = 0
@@ -67,24 +67,50 @@ def generate_honest_report(
     """
     Produce `scorecard.json` and `report.md` from logged execution data (never freely hallucinated by the LLM).
     Includes:
-    1. Brief, requirements summary, and Groundability Guard audit flags.
-    2. Final declarative Agent Definition (`retrieval`, `tools`, `prompt_slots`, `output_contract`).
-    3. Per-iteration Scorecard (overall pass rate, train vs. holdout split, per-type pass rates, failure taxonomy counts).
-    4. Optional Prompt Tournament & Factory-vs-Human Baseline comparison tables.
-    5. "What Still Fails and Why" — honest diagnosis of every residual failing case at the final iteration.
-    6. Judge Calibration Accuracy, Sabotage Sanity Check, and Pipeline Caveats.
+    1. Honest provider & model identification (`ollama/qwen2.5:7b-instruct` vs `offline_rule_engine/rule_based_deterministic`).
+    2. Budget & Early-Stop accounting (exact API token counts vs budget cap, wall-clock seconds, early-stop trigger).
+    3. Suspicious High-Score Alert (`>= 95%` on overall, train, or any category) paired with the context-removal test.
+    4. Overfitting & Train-vs-Holdout Generalization Audit (explicitly flags when holdout pass rate is `<= 60%` or
+       lags train pass rate by `>= 15%`, listing every failed holdout case and why it failed).
+    5. Human-Labeled Judge Benchmark accuracy alongside the 6 built-in calibration cases.
     """
-    calibration = run_judge_calibration()
+    calibration = run_judge_calibration(llm)
     sabotage = run_sabotage_sanity_check(eval_set, corpus, llm)
     final_iter = iterations[-1]
 
+    # Detect any >= 95% score across overall, train, holdout, or per-type splits
+    high_score_dimensions: List[str] = []
+    if final_iter.overall_pass_rate >= 0.95:
+        high_score_dimensions.append(f"overall_pass_rate ({final_iter.overall_pass_rate:.1%})")
+    if final_iter.train_pass_rate >= 0.95:
+        high_score_dimensions.append(f"train_pass_rate ({final_iter.train_pass_rate:.1%})")
+    for c_type, c_rate in final_iter.by_type_pass_rate.items():
+        if c_rate >= 0.95:
+            high_score_dimensions.append(f"{c_type}_pass_rate ({c_rate:.1%})")
+
+    suspicious_high_score_flagged = len(high_score_dimensions) > 0
+
+    # Analyze train vs. holdout gap for overfitting diagnosis
+    train_holdout_gap = round(final_iter.train_pass_rate - final_iter.holdout_pass_rate, 4)
+    holdout_results = [r for r in final_iter.judge_results if r.split == "holdout"]
+    failed_holdout_results = [r for r in holdout_results if not r.passed]
+    overfitting_detected = (train_holdout_gap >= 0.15) or (final_iter.holdout_pass_rate <= 0.60 and len(failed_holdout_results) > 0)
+
+    human_bench = calibration.get("human_labeled_benchmark", {})
+
     scorecard = {
         "agent_name": final_agent.agent_name,
+        "docs_folder": final_agent.docs_folder,
         "final_version": final_agent.version,
         "initial_pass_rate": iterations[0].overall_pass_rate,
         "final_pass_rate": final_iter.overall_pass_rate,
         "final_train_pass_rate": final_iter.train_pass_rate,
         "final_holdout_pass_rate": final_iter.holdout_pass_rate,
+        "train_holdout_gap": train_holdout_gap,
+        "overfitting_detected": overfitting_detected,
+        "failed_holdout_case_ids": [r.case_id for r in failed_holdout_results],
+        "suspicious_high_score_flagged": suspicious_high_score_flagged,
+        "high_score_dimensions": high_score_dimensions,
         "final_avg_score": final_iter.avg_score,
         "final_by_type_pass_rate": final_iter.by_type_pass_rate,
         "final_failure_counts": final_iter.failure_counts,
@@ -111,10 +137,21 @@ def generate_honest_report(
         "telemetry": {
             "provider": llm.telemetry.active_provider,
             "model": llm.telemetry.active_model,
+            "judge_model": llm.telemetry.active_judge_model,
+            "offline_mode": llm.telemetry.offline_mode,
             "total_calls": llm.telemetry.total_calls,
+            "total_prompt_tokens": llm.telemetry.total_prompt_tokens,
+            "total_completion_tokens": llm.telemetry.total_completion_tokens,
             "total_tokens": llm.telemetry.total_tokens,
+            "exact_api_token_calls": llm.telemetry.exact_api_token_calls,
+            "estimated_token_calls": llm.telemetry.estimated_token_calls,
+            "max_tokens_budget": loop_summary.get("max_tokens_budget", 500000),
             "total_latency_ms": round(llm.telemetry.total_latency_ms, 2),
+            "pipeline_wall_clock_seconds": loop_summary.get("pipeline_wall_clock_seconds", loop_summary.get("wall_clock_seconds", 0.0)),
+            "max_wall_clock_seconds": loop_summary.get("max_wall_clock_seconds", 600.0),
             "repair_retries": llm.telemetry.repair_retries,
+            "network_retries": llm.telemetry.network_retries,
+            "early_stopped": loop_summary.get("early_stopped", False),
             "early_stop_reason": loop_summary.get("early_stop_reason", ""),
         },
     }
@@ -123,29 +160,46 @@ def generate_honest_report(
     if baseline_comparison:
         scorecard["human_baseline_comparison"] = baseline_comparison
 
-    # Build deterministic Markdown report
     lines: List[str] = [
         f"# ForgeAI Honest Quality Report — `{final_agent.agent_name}` (v{final_agent.version})",
         "",
-        "## 1. Executive Summary",
+        "## 1. Executive Summary & Telemetry",
         f"- **Brief:** {reqs.brief}",
+        f"- **LLM Provider & Model:** `{llm.telemetry.active_provider}` / `{llm.telemetry.active_model}` "
+        f"(Judge Model: `{llm.telemetry.active_judge_model}` | Offline Mode: `{llm.telemetry.offline_mode}`)",
         f"- **Baseline Pass Rate (Iteration 0):** `{iterations[0].overall_pass_rate:.1%}`",
         f"- **Final Pass Rate (Iteration {final_iter.iteration}):** `{final_iter.overall_pass_rate:.1%}` "
         f"(Train Split: `{final_iter.train_pass_rate:.1%}` | Holdout Split: `{final_iter.holdout_pass_rate:.1%}`)",
         f"- **Attached Tools:** `{final_agent.tools if final_agent.tools else '[] (None — strict tool hygiene enforced)'}`",
-        f"- **Judge Calibration Accuracy:** `{calibration['judge_accuracy']:.1%}` "
-        f"({calibration['correct_judgments']}/{calibration['total_cases']} calibration cases caught)",
-        f"- **Sabotage Sanity Check:** Pass rate drops from `{final_iter.overall_pass_rate:.1%}` to "
-        f"`{sabotage['sabotaged_pass_rate']:.1%}` when context is stripped (`PASSED`)",
-        f"- **Loop Stopping Condition:** {loop_summary.get('early_stop_reason')}",
+        f"- **Judge Accuracy (Combined 18 Cases):** `{calibration['judge_accuracy']:.1%}` "
+        f"(Built-in 6-Case Sanity: `{calibration.get('synthetic_6_case_accuracy', 1.0):.1%}` | "
+        f"12-Case Human-Labeled Benchmark: `{human_bench.get('human_agreement_accuracy', 0.0):.1%}`)",
+        f"- **Context-Removal Sabotage Test:** Pass rate drops from `{final_iter.overall_pass_rate:.1%}` to "
+        f"`{sabotage['sabotaged_pass_rate']:.1%}` when retrieved context is removed (`{'PASSED' if sabotage['sanity_check_passed'] else 'FAILED'}`)",
+        f"- **Budget & Early-Stop Status:** `{llm.telemetry.total_tokens:,}` / `{loop_summary.get('max_tokens_budget', 500000):,}` tokens used "
+        f"(`{llm.telemetry.exact_api_token_calls}` exact API usage calls), "
+        f"`{scorecard['telemetry']['pipeline_wall_clock_seconds']:.1f}s` / `{scorecard['telemetry']['max_wall_clock_seconds']:.0f}s` wall-clock — "
+        f"**{loop_summary.get('early_stop_reason')}**",
         "",
     ]
 
-    if final_iter.overall_pass_rate >= 0.95:
+    if suspicious_high_score_flagged:
         lines.extend([
-            "> **WARNING (High Score Alert):** The final pass rate is $\\ge 95\\%$. In accordance with ForgeAI's "
-            "honest reporting policy, high scores on self-generated evaluations must be treated with skepticism. "
-            "Inspect the holdout split and sabotage sanity check below.",
+            f"> **[!WARNING] Suspicious High-Score Alert ($\\ge 95\\%$):** The following dimensions reached $\\ge 95\\%$: "
+            f"`{', '.join(high_score_dimensions)}`. Per ForgeAI's anti-inflation engineering plan, any score $\\ge 95\\%$ "
+            f"is automatically flagged as potentially over-optimistic and verified via the **Context-Removal Sabotage Test** "
+            f"(which dropped pass rate to `{sabotage['sabotaged_pass_rate']:.1%}`, confirming the judge requires retrieved context) "
+            f"and the **Train vs. Holdout Overfitting Audit** below (`train={final_iter.train_pass_rate:.1%}` vs `holdout={final_iter.holdout_pass_rate:.1%}`).",
+            "",
+        ])
+
+    if overfitting_detected:
+        lines.extend([
+            f"> **[!IMPORTANT] Overfitting & Generalization Diagnosis (Holdout Pass Rate `{final_iter.holdout_pass_rate:.1%}` vs Train `{final_iter.train_pass_rate:.1%}`):** "
+            f"The held-out split lags the training split by `{train_holdout_gap:+.1%}` (`{len(failed_holdout_results)}/{len(holdout_results)}` holdout cases failed: "
+            f"`{[r.case_id for r in failed_holdout_results]}`). Because the Critic–Optimizer loop only inspects `split='train'` failures when proposing patches, "
+            f"a lower holdout score is an honest indicator of **small-benchmark overfitting / retrieval boundary variance** on unseen multi-hop or boundary phrasing. "
+            f"See Section 7B below for a case-by-case diagnosis of every failed holdout case.",
             "",
         ])
 
@@ -172,7 +226,9 @@ def generate_honest_report(
     if reqs.flagged_gaps:
         lines.append("### Flagged Ungroundable Gaps (Moved to `must_refuse_topics`)")
         for gap in reqs.flagged_gaps:
-            lines.append(f"- **FLAGGED GAP:** `{gap}` — *The document folder cannot support this request; agent is configured to refuse rather than hallucinate.*")
+            lines.append(
+                f"- **FLAGGED GAP:** `{gap}` — *The document folder cannot support this request; agent is configured to refuse rather than hallucinate.*"
+            )
         lines.append("")
 
     # Section 3: Final Declarative Agent Definition Summary
@@ -190,27 +246,29 @@ def generate_honest_report(
 
     if tournament_summary:
         lines.extend([
-            "## 4. Prompt Tournament Comparison (Iteration 0 Candidate Selection)",
-            "| Candidate Variant | Pass Rate | Avg Score | Selected Winner |",
-            "| :--- | :---: | :---: | :---: |",
+            "## 4. Prompt Tournament Comparison (Iteration 0 Winner Selection)",
+            "| Candidate Variant | Overall Pass Rate | Train Pass Rate | Holdout Pass Rate | Avg Score | Composite Score | Selected Winner |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
         ])
         for cand in tournament_summary:
-            win_badge = "**WINNER**" if cand.get("is_winner") else "-"
+            win_badge = "**WINNER (Used for Iter 0)**" if cand.get("is_winner") else "-"
             lines.append(
-                f"| `{cand['variant']}` | `{cand['pass_rate']:.1%}` | `{cand['avg_score']:.3f}` | {win_badge} |"
+                f"| `{cand['variant']}` | `{cand['pass_rate']:.1%}` | `{cand.get('train_pass_rate', cand['pass_rate']):.1%}` | "
+                f"`{cand.get('holdout_pass_rate', cand['pass_rate']):.1%}` | `{cand['avg_score']:.3f}` | "
+                f"`{cand.get('composite_score', 0.0):.4f}` | {win_badge} |"
             )
         lines.append("")
 
     # Section 5: Per-Iteration Scorecard & Surgical Patches
     lines.extend([
-        "## 5. Per-Iteration Critic–Optimizer Scorecard",
+        "## 5. Per-Iteration Critic–Optimizer Scorecard & Budget Enforcement",
         "| Iter | Agent Ver | Overall Pass | Train Pass | Holdout Pass | Answerable | Refuse | Edge | Retrieval Miss | Prompt Defect | Hallucination | Wrong Refusal | Surgical Patch Applied |",
         "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ])
     for it in iterations:
         bt = it.by_type_pass_rate
         fc = it.failure_counts
-        patch_desc = "Baseline (Initial)"
+        patch_desc = "Baseline (Tournament Winner)"
         if it.applied_patch:
             rev_tag = " *(REVERTED)*" if it.reverted else ""
             patch_desc = f"`{it.applied_patch.target_field}`{rev_tag}"
@@ -223,8 +281,12 @@ def generate_honest_report(
         )
     lines.append("")
 
-    # Detailed change log per iteration
-    lines.append("### Surgical Patch Audit Log")
+    lines.append("### Surgical Patch & Early-Stop Audit Log")
+    lines.append(
+        f"- **Iterations Executed:** `{loop_summary.get('total_iterations_run', len(iterations) - 1)}` of "
+        f"`{loop_summary.get('max_iterations_configured', 3)}` maximum configured iterations"
+    )
+    lines.append(f"- **Early-Stop Triggered:** `{loop_summary.get('early_stopped', False)}` — {loop_summary.get('early_stop_reason')}")
     for it in iterations[1:]:
         p = it.applied_patch
         if not p:
@@ -246,22 +308,26 @@ def generate_honest_report(
     if baseline_comparison:
         lines.extend([
             "## 6. Factory Agent vs. Hand-Written Human Baseline",
+            f"- **Evaluated On:** `{baseline_comparison.get('provider', llm.telemetry.active_provider)}` / `{baseline_comparison.get('model', llm.telemetry.active_model)}`",
+            "",
             "| Metric | Hand-Written Human Baseline | ForgeAI Factory Agent | Delta |",
             "| :--- | :---: | :---: | :---: |",
             f"| **Overall Pass Rate** | `{baseline_comparison['human_pass_rate']:.1%}` | `{baseline_comparison['factory_pass_rate']:.1%}` | **`{baseline_comparison['delta_pass_rate']:+.1%}`** |",
             f"| **Average Rubric Score** | `{baseline_comparison['human_avg_score']:.3f}` | `{baseline_comparison['factory_avg_score']:.3f}` | **`{baseline_comparison['delta_avg_score']:+.3f}`** |",
-            f"- **Where Factory Wins:** `{baseline_comparison.get('factory_wins_on', [])}` (due to tuned `top_k`, deterministic refusal boundary, and explicit multi-chunk fact synthesis rules)",
+            f"- **Where Factory Wins:** `{baseline_comparison.get('factory_wins_on', [])}` (due to tuned `top_k`, deterministic refusal boundary, and multi-chunk fact synthesis rules)",
             f"- **Where Human Baseline Wins:** `{baseline_comparison.get('human_wins_on', [])}`",
             "",
         ])
 
-    # Section 7: What Still Fails and Why (Honest Residual Failure Diagnosis)
+    # Section 7: What Still Fails and Why + Holdout Overfitting Breakdown
     residual_failures = [r for r in final_iter.judge_results if not r.passed]
     lines.extend([
         f"## 7. Honest Failure Analysis: What Still Fails and Why ({len(residual_failures)}/{len(final_iter.judge_results)} Cases)",
+        "### A. All Residual Failing Cases at Final Iteration",
     ])
     if not residual_failures:
         lines.append("- All evaluated cases passed in the final iteration. See caveats below regarding benchmark coverage.")
+        lines.append("")
     else:
         lines.append(
             f"After {len(iterations) - 1} optimization iteration(s), **{len(residual_failures)} case(s)** still fail "
@@ -270,9 +336,12 @@ def generate_honest_report(
         lines.append("")
         for res in residual_failures:
             diag = classify_failure(res)
+            expected_case = next((c for c in eval_set.cases if c.id == res.case_id), None)
+            exp_facts = expected_case.expected_facts if expected_case else []
             lines.extend([
-                f"### `{res.case_id}` ({res.case_type.upper()} | Split: `{res.split}`) — Category: `{diag.category}`",
+                f"#### `{res.case_id}` ({res.case_type.upper()} | Split: `{res.split}`) — Category: `{diag.category}`",
                 f"- **Question:** {res.question}",
+                f"- **Expected Key Facts:** `{exp_facts}`",
                 f"- **Agent Output (`refused={res.agent_output.refused}`):** {res.agent_output.answer[:280]}",
                 f"- **Cited Sources:** `{res.agent_output.sources}` | **Retrieved Chunks:** `{res.agent_output.retrieved_chunks}`",
                 f"- **Judge Breakdown:** `refusal_correct={res.refusal_correct}`, `source_grounded={res.source_grounded}`, "
@@ -282,12 +351,53 @@ def generate_honest_report(
                 "",
             ])
 
-    # Section 8: Judge Calibration, Sabotage Check & Pipeline Caveats
     lines.extend([
-        "## 8. Judge Calibration, Sabotage Sanity Check & Methodological Caveats",
-        "### A. Judge Calibration Set Results",
-        f"The hybrid Judge was tested against a 6-case calibration suite containing known-good answers, planted numeric hallucinations, "
-        f"verbose fluff missing key facts, false refusals, and missed refusals. **Calibration Accuracy: `{calibration['judge_accuracy']:.1%}`**.",
+        "### B. Train vs. Holdout Generalization & Overfitting Analysis",
+        f"- **Train Split Pass Rate:** `{final_iter.train_pass_rate:.1%}` (`{sum(1 for r in final_iter.judge_results if r.split == 'train' and r.passed)}/{sum(1 for r in final_iter.judge_results if r.split == 'train')}` cases)",
+        f"- **Holdout Split Pass Rate:** `{final_iter.holdout_pass_rate:.1%}` (`{sum(1 for r in holdout_results if r.passed)}/{len(holdout_results)}` cases)",
+        f"- **Generalization Gap (`Train - Holdout`):** `{train_holdout_gap:+.1%}` (`overfitting_detected={overfitting_detected}`)",
+    ])
+    if failed_holdout_results:
+        lines.append(
+            "- **Why Held-Out Cases Failed (Overfitting Sign):** The Critic–Optimizer loop only observes `split='train'` failures "
+            "when selecting patches. When holdout score drops (e.g. to 50%–75%) while train score rises, it demonstrates that "
+            "prompt/retrieval patches tuned on training cases do not automatically solve unseen multi-hop or boundary holdout cases:"
+        )
+        for hr in failed_holdout_results:
+            h_diag = classify_failure(hr)
+            lines.append(
+                f"  - **`{hr.case_id}` (`{hr.case_type}`, `{h_diag.category}`):** {hr.rationale} (Question: *\"{hr.question[:110]}...\"*)"
+            )
+    else:
+        lines.append("- All held-out cases passed on this run; no train-vs-holdout degradation observed.")
+    lines.append("")
+
+    # Section 8: Judge Calibration (Human-Labeled + Built-in) & Sabotage Check
+    lines.extend([
+        "## 8. Judge Calibration (Human-Labeled Benchmark + Built-In Suite) & Sabotage Check",
+        "### A. Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`)",
+        f"To validate the Judge against real human annotations rather than only synthetic self-checks, the Judge was evaluated on "
+        f"**{human_bench.get('total_human_labeled_cases', 12)} human-labeled Q&A pairs** spanning paraphrased correct answers, "
+        f"1-digit numeric corruptions, missing multi-doc citations, false refusals, missed refusals, and verbose corporate fluff:",
+        f"- **Human Agreement Accuracy:** **`{human_bench.get('human_agreement_accuracy', 0.0):.1%}`** "
+        f"({human_bench.get('correct_judgments', 0)}/{human_bench.get('total_human_labeled_cases', 12)}) | "
+        f"**Precision:** `{human_bench.get('precision', 0.0):.1%}` | **Recall:** `{human_bench.get('recall', 0.0):.1%}`",
+        "",
+        "| Case ID | Domain | Failure Mode / Scenario Tested | Human Label | Judge Verdict | Agreement |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: |",
+    ])
+    for hd in human_bench.get("details", []):
+        h_lbl = "PASS" if hd["human_label_pass"] else "FAIL"
+        j_lbl = "PASS" if hd["judge_passed"] else "FAIL"
+        agr = "**YES**" if hd["agreement"] else "**NO**"
+        lines.append(
+            f"| `{hd['id']}` | {hd['domain']} | {hd['failure_mode_tested']} | `{h_lbl}` | `{j_lbl}` | {agr} |"
+        )
+
+    lines.extend([
+        "",
+        "### B. Built-In 6-Case Sanity Calibration Suite",
+        f"- **Built-In Calibration Accuracy:** `{calibration.get('synthetic_6_case_accuracy', 1.0):.1%}`",
         "",
         "| Calibration Test Case | Expected Verdict | Judge Verdict | Correct? |",
         "| :--- | :---: | :---: | :---: |",
@@ -300,16 +410,10 @@ def generate_honest_report(
 
     lines.extend([
         "",
-        "### B. Sabotage Sanity Check",
-        f"- When the agent's retrieved context and citations are deliberately stripped (sabotage test), the Judge pass rate drops to "
+        "### C. Context-Removal Sabotage Sanity Check",
+        f"- When the agent's retrieved context and citations are deliberately stripped (context-removal test), the Judge pass rate drops to "
         f"**`{sabotage['sabotaged_pass_rate']:.1%}`** ({sabotage['sabotaged_passed']}/{sabotage['total_cases']} cases), confirming that "
         f"the evaluation pipeline genuinely tests document grounding.",
-        "",
-        "### C. Pipeline Caveats & Limitations",
-        f"1. **Self-Generated Benchmark Bias:** Although every answerable test case is deterministically verified for literal/fuzzy fact presence in its source chunk and non-verbatim phrasing, the test set ({len(eval_set.cases)} cases) is still synthesized by the same pipeline.",
-        f"2. **Train vs. Holdout Generalization:** `{sum(1 for c in eval_set.cases if c.split == 'holdout')}` cases (`20%`) were held out from the Critic–Optimizer loop. Compare Train Pass Rate (`{final_iter.train_pass_rate:.1%}`) vs. Holdout Pass Rate (`{final_iter.holdout_pass_rate:.1%}`) to assess overfitting.",
-        f"3. **Small Model Reasoning Ceiling:** Complex multi-hop exception questions requiring simultaneous synthesis across multiple long sections remain challenging without decomposing queries into sub-retrievals.",
-        f"4. **Run Telemetry:** `{llm.telemetry.total_calls}` model invocations, `{llm.telemetry.total_tokens}` total tokens, `{llm.telemetry.total_latency_ms:.0f} ms` total latency, `{llm.telemetry.repair_retries}` JSON repair retries.",
         "",
     ])
 

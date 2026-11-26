@@ -14,13 +14,13 @@
 - anti-bribery gift thresholds
 - hybrid remote work eligibility
 - workplace grievance or disciplinary timelines
-- gifts
-- remote
-- work
-- grievance
-- written
-- within
-- leave
+- OceanAI Code of Conduct, Gifts & Remote Work
+- Section 1. Anti-Bribery, Gifts and Hospitality Thresholds
+- Shore / Staff / Remote (Part 3)
+- 2 days per week after successfully completing their 90-day
+- 1. Anti-Bribery, Gifts and Hospitality Thresholds
+- OceanAI Workplace Grievance & Disciplinary
+- Section 1. Formal Grievance Filing and SLA Timelines
 
 ## 4. Must-Refuse Topics (Out-of-Scope & Ungroundable Gaps)
 - calculate individual payroll income tax deductions

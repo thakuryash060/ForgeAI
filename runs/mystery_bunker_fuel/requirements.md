@@ -4,27 +4,22 @@
 > Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits, drip sample retention durations, and port fuel grade prices from our bunker table.
 
 ## 2. Scope, Audience & Tone
-- **Scope:** Answer questions strictly grounded in the provided document corpus (bunker_quality_protocol.txt, port_bunker_prices.csv). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.
-- **Target Audience:** Authorized staff, operators, and stakeholders querying the domain knowledge base.
-- **Tone & Persona:** Professional, concise, factual, and strictly evidence-based.
+- **Scope:** fleet bunker operators
+- **Target Audience:** fleet bunker operators
+- **Tone & Persona:** informative
 
 ## 3. Must-Answer Topics (Grounded in Corpus)
-- Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits
+- 1. MARPOL Annex VI Sulfur Limits
 - drip sample retention durations
-- port fuel grade prices from our bunker table
-- sulfur
-- marpol
-- exceed
-- CSV Columns: port_code, port_name, fuel_grade, price_per_mt_usd, max_sulfur_pct
-- port code
-- port name
-- fuel grade
+- port fuel grade prices
 
 ## 4. Must-Refuse Topics (Out-of-Scope & Ungroundable Gaps)
-- Personal legal, tax, or financial investment advice not in the provided documents
-- Medical diagnosis or private employee/supplier records outside the corpus
-- Live external stock prices, flight bookings, or unrelated general trivia
-- Speculative policy exceptions or overrides not documented in the source files
+- out-of-scope
+- unsupported claims
+
+## 5. Groundability Guard Flagged Gaps
+- **FLAGGED GAP:** out-of-scope
+- **FLAGGED GAP:** unsupported claims
 
 ## 6. Tool Necessity Audit
 - **`csv_lookup`** [ATTACHED]: Corpus contains CSV table(s) (port_bunker_prices.csv) requiring exact row/column lookup.
@@ -33,11 +28,13 @@
 - **`current_date`** [REJECTED]: Static policy/catalogue answers do not require live system clock queries.
 
 ## 7. Intake Interview Q&A (Max 5 Questions)
-- **Q1: Should the assistant strictly refuse any question not explicitly supported by the 2 provided documents (bunker_quality_protocol.txt, port_bunker_prices.csv)?**
-  - *Answer:* Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer.
-- **Q2: Who is the primary target audience and what tone should the assistant adopt?**
-  - *Answer:* Operational staff and managers; use a clear, professional, concise, and policy-accurate tone.
-- **Q3: Should every response include exact document citations and specific numerical figures/conditions from the source text?**
-  - *Answer:* Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes.
-- **Q4: When users ask about catalogue items or quantities, should the agent invoke `csv_lookup` and `calculator` for exact figures?**
-  - *Answer:* Yes, use csv_lookup for part/row data and calculator for total cost, lead-time, or discount calculations.
+- **context: Could you provide a brief overview of the MARPOL Annex VI Sulfur Limits and their application in the context of marine fuel sulfur content?**
+  - *Answer:* The MARPOL Annex VI Sulfur Limits regulate the sulfur content of marine fuels to reduce air pollution. Globally, VLSFO must not exceed 0.50 percent mass-by-mass sulfur content, and in Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10 percent mass-by-mass sulfur content.
+- **context: What is the difference between VLSFO and Marine Gas Oil (LSMGO) in terms of sulfur content and their application in the bunker table?**
+  - *Answer:* VLSFO (Very Low Sulfur Fuel Oil) must not exceed 0.50 percent mass-by-mass sulfur content globally, while LSMGO (Marine Gas Oil) must not exceed 0.10 percent mass-by-mass sulfur content in Emission Control Areas (ECA).
+- **context: How do the drip sample retention durations affect the fuel quality inspection process in the bunker table?**
+  - *Answer:* The drip sample retention duration is crucial for ensuring that the fuel sample is representative of the actual fuel in the bunker. It helps in detecting any contamination or degradation of the fuel.
+- **context: What is the significance of the port code and port name in the port bunker prices dataset?**
+  - *Answer:* The port code and port name are used to identify the specific location and fuel grade of the bunker. This information is crucial for determining the correct price per metric ton of the fuel.
+- **context: How does the price per metric ton of the fuel grade affect the overall cost of the fuel in the bunker table?**
+  - *Answer:* The price per metric ton of the fuel grade directly affects the overall cost of the fuel in the bunker table. Higher fuel grades can increase the cost per metric ton, which is a significant factor in the pricing of the fuel.

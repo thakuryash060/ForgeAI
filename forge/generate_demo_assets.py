@@ -1,4 +1,4 @@
-"""Generate all PDF, CSV, and Markdown demo datasets + mystery robustness datasets using ReportLab and Pandas."""
+"""Generate all PDF, CSV, TXT, and Markdown demo datasets + 4 truly diverse unseen briefs + modified HR policy docs for Regression Mode."""
 
 from __future__ import annotations
 
@@ -8,19 +8,21 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 
-def write_pdf(file_path: Path, title: str, sections: list[tuple[str, str]]) -> None:
-    """Create a multi-section PDF document that PyPDF2 parses cleanly with headings."""
+def write_pdf(file_path: Path, title: str, sections: list[tuple[str, str]], include_headings: bool = True) -> None:
+    """Create a multi-section PDF document that PyPDF2 parses cleanly (or without headings for messy scan simulation)."""
     file_path.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(str(file_path), pagesize=LETTER)
     styles = getSampleStyleSheet()
     story = []
 
-    story.append(Paragraph(title, styles["Title"]))
-    story.append(Spacer(1, 14))
+    if include_headings and title:
+        story.append(Paragraph(title, styles["Title"]))
+        story.append(Spacer(1, 14))
 
     for heading, body in sections:
-        story.append(Paragraph(heading, styles["Heading2"]))
-        story.append(Spacer(1, 6))
+        if include_headings and heading:
+            story.append(Paragraph(heading, styles["Heading2"]))
+            story.append(Spacer(1, 6))
         for para in body.strip().split("\n\n"):
             story.append(Paragraph(para.replace("\n", " "), styles["BodyText"]))
             story.append(Spacer(1, 8))
@@ -39,8 +41,6 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
     hr_docs = hr_dir / "docs"
     hr_docs.mkdir(parents=True, exist_ok=True)
 
-    # Notice: Brief deliberately includes one ungroundable request ("calculate payroll income tax deductions")
-    # so the Groundability Guard catches and flags it at the requirements stage while proceeding with the supported HR topics!
     hr_brief = (
         "I need an HR policy assistant for OceanAI shore staff that answers questions about annual paid leave "
         "entitlements and carry-over caps, sick leave medical certificate rules, anti-bribery gift thresholds, "
@@ -49,7 +49,6 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
     )
     (hr_dir / "brief.txt").write_text(hr_brief, encoding="utf-8")
 
-    # Also write a deliberately ungroundable bad brief for the Groundability Halt Mini-Demo
     bad_brief = (
         "I need an assistant that calculates personal state and federal payroll tax withholdings, provides live "
         "NASDAQ stock price trading alerts, drafts court litigation lawsuits against port authorities, and diagnoses "
@@ -154,6 +153,90 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
     )
 
     # =========================================================================
+    # REGRESSION MODE DEMO DATASET: Modified HR Policy Docs (2027 Revision)
+    # Changes annual leave entitlements (18/21 days, 0 carry-over), gift limits (25/50 USD),
+    # remote work (1 day/week after 180 days), and grievance timelines (5/20 days) so that
+    # running Regression Mode against the frozen HR evalset produces a clear "What Broke" report.
+    # =========================================================================
+    hr_mod_docs = root / "hr_policy_modified" / "docs"
+    hr_mod_docs.mkdir(parents=True, exist_ok=True)
+
+    write_pdf(
+        hr_mod_docs / "leave_and_time_off_policy.pdf",
+        "OceanAI Maritime Shore Staff Leave & Time-Off Policy (HR-POL-2027-REV2)",
+        [
+            (
+                "Section 1. Annual Paid Leave Entitlement and Carry-Over",
+                "Effective January 2027, Band A1-A2 Junior Shore Staff are entitled to 18 working days of paid annual leave per calendar year. "
+                "Band B1-B2 Senior and Managerial Shore Staff are entitled to 21 working days of paid annual leave per calendar year.\n\n"
+                "Carry-over of unused annual leave is discontinued (0 days carry-over allowed); all leave must be taken by December 31.",
+            ),
+            (
+                "Section 2. Sick Leave and Medical Certification",
+                "All full-time shore staff receive an allocation of 10 paid sick leave days per calendar year. "
+                "Any sick leave absence exceeding 1 working day requires a signed medical certificate uploaded within 12 hours.",
+            ),
+            (
+                "Section 3. Parental and Compassionate Bereavement Leave",
+                "Primary caregivers are eligible for 12 weeks of paid parental leave, while secondary caregivers receive 2 weeks.\n\n"
+                "Compassionate bereavement leave grants 3 paid working days for the loss of an immediate family member.",
+            ),
+            (
+                "Section 4. Unpaid Sabbatical and Leave Cash-Out Prohibition",
+                "Shore employees with at least 7 years of continuous service may apply for up to 30 calendar days of unpaid sabbatical leave, "
+                "subject to Chief Executive Officer approval submitted at least 90 calendar days before departure.",
+            ),
+        ],
+    )
+
+    write_pdf(
+        hr_mod_docs / "code_of_conduct_and_ethics.pdf",
+        "OceanAI Code of Conduct, Gifts & Remote Work Policy (HR-POL-2027-REV2)",
+        [
+            (
+                "Section 1. Anti-Bribery, Gifts and Hospitality Thresholds",
+                "Promotional or ceremonial gifts from vendors must not exceed 25 USD per individual item "
+                "and 50 USD cumulative value per calendar year. Any gift above 25 USD must be declared within 2 business days.",
+            ),
+            (
+                "Section 2. Conflict of Interest and Secondary Employment",
+                "Shore staff must not hold equity exceeding 0.25 percent in any maritime supplier, renewed every 6 months.",
+            ),
+            (
+                "Section 3. Hybrid and Remote Work Eligibility",
+                "Shore personnel may work remotely up to 1 day per week after completing a 180-day probationary period. "
+                "Cross-border remote work is capped at 5 working days per year with 30 working days advance notice.",
+            ),
+            (
+                "Section 4. Confidential Data and Security Breach Reporting",
+                "Any suspected data breach or lost laptop must be reported to the InfoSec Helpdesk within 1 hour of discovery.",
+            ),
+        ],
+    )
+
+    write_pdf(
+        hr_mod_docs / "grievance_and_disciplinary_procedure.pdf",
+        "OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2027-REV2)",
+        [
+            (
+                "Section 1. Formal Grievance Filing and SLA Timelines",
+                "An employee wishing to raise a formal Stage-1 workplace grievance must submit a written statement via the HR Portal "
+                "within 15 working days of the triggering incident. "
+                "The HR Employee Relations team must issue a written acknowledgement within 3 working days and convene a formal grievance "
+                "hearing within 10 working days of filing.",
+            ),
+            (
+                "Section 2. Progressive Disciplinary Matrix and Sanctions",
+                "Minor policy breaches result in a Stage-1 Warning active for 9 months. Stage-2 Warnings remain active for 24 months.",
+            ),
+            (
+                "Section 3. Appeal Rights and Whistleblower Protection",
+                "An employee may appeal any disciplinary sanction within 3 working days, and the Appeal Panel rules within 21 working days.",
+            ),
+        ],
+    )
+
+    # =========================================================================
     # DEMO 2: Ship-Spares Procurement Assistant (Catalogue CSV + 2 Supplier PDFs)
     # =========================================================================
     sp_dir = root / "ship_spares"
@@ -237,9 +320,8 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
     )
 
     # =========================================================================
-    # PHASE 11 MYSTERY BRIEFS (3 unseen domains for robustness verification)
+    # UNSEEN BRIEF 1: Maritime Charterparty Legal FAQ (Markdown)
     # =========================================================================
-    # Mystery 1: Maritime Charterparty Legal FAQ (Markdown + TXT)
     m1_dir = root / "mystery_charter_legal"
     m1_docs = m1_dir / "docs"
     m1_docs.mkdir(parents=True, exist_ok=True)
@@ -262,7 +344,9 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
         encoding="utf-8",
     )
 
-    # Mystery 2: Port Bunkering & Fuel Quality API Spec (TXT + CSV)
+    # =========================================================================
+    # UNSEEN BRIEF 2: Port Bunkering & Fuel Quality Spec (TXT + CSV)
+    # =========================================================================
     m2_dir = root / "mystery_bunker_fuel"
     m2_docs = m2_dir / "docs"
     m2_docs.mkdir(parents=True, exist_ok=True)
@@ -289,7 +373,96 @@ def generate_all_demo_data(base_dir: Path | str = "demo_data") -> None:
         encoding="utf-8",
     )
 
+    # =========================================================================
+    # UNSEEN BRIEF 3: Artisanal Café Barista Handbook & Pastry Recipe Book
+    # (Deliberately includes a heading-less plain text file AND aheading-less scanned-style PDF
+    #  plus a corrupt 0-byte PDF to test soft-fail PDF skipping and heading inference!)
+    # =========================================================================
+    cafe_dir = root / "unseen_cafe_handbook"
+    cafe_docs = cafe_dir / "docs"
+    cafe_docs.mkdir(parents=True, exist_ok=True)
+    (cafe_dir / "brief.txt").write_text(
+        "I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction "
+        "doses and brew temperatures, cold brew steeping ratios, milk steaming hygiene, croissant dough lamination folds "
+        "and baking temperatures, and closing cash drawer drops.",
+        encoding="utf-8",
+    )
+    # Document WITHOUT any markdown `#` or `Section X.` headings (pure prose paragraphs)
+    (cafe_docs / "barista_operations_manual.txt").write_text(
+        "Our flagship house espresso blend uses a dry dose of 18.5 grams in a 20-gram precision basket, yielding 37 grams "
+        "of liquid espresso in 27 to 30 seconds at 93.5 degrees Celsius and 9 bars of pump pressure. Baristas must purge "
+        "each grouphead for 2 seconds before locking in the portafilter and dial in the grinder at 06:30 every morning.\n\n"
+        "For batch cold brew concentrate, combine 2.5 kilograms of coarse-ground Ethiopian washed coffee with 15 liters of "
+        "filtered water at room temperature (a 1:6 coffee-to-water ratio) and steep in sealed food-grade Toddy tanks for "
+        "18 hours before double-filtering through 5-micron paper filters. Refrigerated cold brew concentrate expires after 7 days.\n\n"
+        "Whole dairy milk must be steamed to 60 to 64 degrees Celsius and never exceed 70 degrees Celsius to prevent protein "
+        "scorching. Oat and almond plant milks must be steamed in dedicated green-handle pitchers to 58 degrees Celsius to avoid "
+        "cross-contact allergens. Steam wands must be soaked in Rinza enzymatic solution for 15 minutes at closing.\n\n"
+        "During nightly closing at 21:00, the shift supervisor must count the till, leave an exact 200 USD petty-cash float "
+        "in coins and small bills, and drop all excess cash in a dual-signed tamper-evident bag into the floor drop safe.",
+        encoding="utf-8",
+    )
+    # Heading-less scanned-style bakery recipe PDF
+    write_pdf(
+        cafe_docs / "bakery_pastry_recipes.pdf",
+        "",
+        [
+            (
+                "",
+                "Artisanal Butter Croissant Dough Recipe: Mix 1000 grams of T55 French bread flour, 260 grams of cold water, "
+                "240 grams of whole milk, 120 grams of caster sugar, 22 grams of fine sea salt, and 38 grams of fresh osmotolerant yeast. "
+                "Laminate the chilled detrempe with a 500-gram dry butter block (84 percent butterfat) using 1 double book fold followed "
+                "by 1 single letter fold, resting the dough at 4 degrees Celsius for 45 minutes between folds.\n\n"
+                "Proof shaped croissants at 26 degrees Celsius and 78 percent relative humidity for 135 minutes until wobbly, "
+                "brush with egg wash, and bake in a convection deck oven at 190 degrees Celsius for 17 minutes.\n\n"
+                "Brown Butter Cardamom Morning Buns: Roll laminated croissant scraps to 4 millimeters thickness, spread with "
+                "180 grams of browned butter and 95 grams of freshly ground green cardamom sugar, proof for 90 minutes, and "
+                "bake at 185 degrees Celsius for 19 minutes.",
+            )
+        ],
+        include_headings=False,
+    )
+    # Also write a deliberately corrupt PDF file in the folder to verify soft-fail PDF skipping in unattended runs!
+    (cafe_docs / "corrupt_unparseable_scan.pdf").write_bytes(b"%PDF-1.4 CORRUPTED STREAM NO XREF EOF")
+
+    # =========================================================================
+    # UNSEEN BRIEF 4: NimbusPay Cloud Webhook & Payments REST API Docs (MD + CSV)
+    # =========================================================================
+    api_dir = root / "unseen_cloud_api_docs"
+    api_docs = api_dir / "docs"
+    api_docs.mkdir(parents=True, exist_ok=True)
+    (api_dir / "brief.txt").write_text(
+        "I need a developer support assistant for the NimbusPay REST API that explains bearer token rotation, "
+        "idempotency key retention windows, per-minute rate limits, webhook HMAC signature verification, and looks up "
+        "HTTP error codes and SLA credits from our error code CSV.",
+        encoding="utf-8",
+    )
+    (api_docs / "payments_api_reference.md").write_text(
+        "# NimbusPay REST API v3 Developer Reference\n\n"
+        "## Section 1. Authentication, Bearer Tokens and Idempotency\n"
+        "All API requests must be made over TLS 1.3 to `https://api.nimbuspay.io/v3` using an `Authorization: Bearer np_live_...` header. "
+        "Live secret keys rotate every 90 calendar days, with a 48-hour dual-key overlap grace period during rotation.\n\n"
+        "POST requests to `/v3/charges` and `/v3/refunds` must include an `Idempotency-Key` UUIDv4 header. "
+        "NimbusPay caches idempotency responses for 24 hours; re-sending an identical key with a different payload returns HTTP 409.\n\n"
+        "## Section 2. Rate Limits and Webhook Retry Backoff\n"
+        "Standard merchant API keys are rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests. "
+        "Enterprise tier keys allow 600 requests per minute.\n\n"
+        "Failed webhook deliveries are retried up to 5 times over 24 hours using exponential backoff starting at 60 seconds. "
+        "Every webhook payload is signed with HMAC-SHA256 in the `X-Nimbus-Signature-256` header and must be acknowledged with "
+        "HTTP 200 within 5000 milliseconds or the delivery is marked timed out.\n",
+        encoding="utf-8",
+    )
+    (api_docs / "api_error_codes_and_sla.csv").write_text(
+        "error_code,http_status,retryable,default_backoff_sec,sla_credit_pct,description\n"
+        "ERR-4001,401,False,0,0.0,Expired or revoked Bearer API key\n"
+        "ERR-4009,409,False,0,0.0,Idempotency-Key payload mismatch within 24h window\n"
+        "ERR-4029,429,True,15,0.0,Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n"
+        "ERR-5002,502,True,30,5.0,Upstream acquiring bank gateway timeout exceeding 5000ms\n"
+        "ERR-5003,503,True,60,10.0,Regional ledger cluster maintenance or failover outage\n",
+        encoding="utf-8",
+    )
+
 
 if __name__ == "__main__":
     generate_all_demo_data()
-    print("Generated all demo_data PDFs, CSVs, and mystery datasets.")
+    print("Generated all demo_data PDFs, CSVs, modified HR regression docs, and 4 unseen datasets.")

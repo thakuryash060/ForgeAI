@@ -1,0 +1,6 @@
+error_code,http_status,retryable,default_backoff_sec,sla_credit_pct,description
+ERR-4001,401,False,0,0.0,Expired or revoked Bearer API key
+ERR-4009,409,False,0,0.0,Idempotency-Key payload mismatch within 24h window
+ERR-4029,429,True,15,0.0,Rate limit exceeded (120 req/min standard or 600 req/min enterprise)
+ERR-5002,502,True,30,5.0,Upstream acquiring bank gateway timeout exceeding 5000ms
+ERR-5003,503,True,60,10.0,Regional ledger cluster maintenance or failover outage

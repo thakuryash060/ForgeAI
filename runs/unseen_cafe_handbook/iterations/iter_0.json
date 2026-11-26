@@ -1,0 +1,689 @@
+{
+  "iteration": 0,
+  "agent_version": 1,
+  "overall_pass_rate": 0.3,
+  "train_pass_rate": 0.25,
+  "holdout_pass_rate": 0.5,
+  "avg_score": 0.505,
+  "by_type_pass_rate": {
+    "answerable": 0.0,
+    "refuse": 1.0,
+    "edge": 0.2
+  },
+  "failure_counts": {
+    "retrieval_miss": 0,
+    "prompt_defect": 6,
+    "hallucination": 1,
+    "wrong_refusal": 7
+  },
+  "failures": [
+    {
+      "case_id": "case_01",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.57).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_02",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (33%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_03",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_04",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.56).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_05",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.36).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_06",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.25).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_07",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_08",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (50%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_09",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.74).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_10",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_16",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.36).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_17",
+      "category": "wrong_refusal",
+      "signal": "Agent falsely refused an answerable question (top_retrieval_score=0.58).",
+      "remediation_hint": "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
+    },
+    {
+      "case_id": "case_18",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_19",
+      "category": "hallucination",
+      "signal": "Answer includes ungrounded claims or numeric values absent from the retrieved context.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to enforce strict quote/verbatim grounding and lower `temperature`."
+    }
+  ],
+  "applied_patch": null,
+  "score_before": 0.3,
+  "score_after": 0.3,
+  "reverted": false,
+  "revert_reason": null,
+  "newly_broken_case_ids": [],
+  "fixed_case_ids": [],
+  "judge_results": [
+    {
+      "case_id": "case_01",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the total weight of the ingredients used in the Artisanal Butter Croissant Dough Recipe?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (croissant, dough).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "bakery_pastry_recipes.pdf#chunk_1",
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "top_retrieval_score": 0.5748
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_02",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the total weight of the espresso blend used in the flagship house espresso blend?",
+      "agent_output": {
+        "answer": "The total weight of the espresso blend used in the flagship house espresso blend is 18.5 grams.",
+        "sources": [
+          "barista_operations_manual.txt#chunk_0",
+          "barista_operations_manual.txt#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_0",
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_1"
+        ],
+        "top_retrieval_score": 0.5835
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.3333,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.55,
+      "rationale": "Answer failed to cite all expected source(s) ['barista_operations_manual.txt'] (cited ['barista_operations_manual.txt#chunk_0', 'barista_operations_manual.txt#chunk_1']). Fact coverage too low (33%) against expected facts ['18.5 grams', '20 grams', '37 grams']."
+    },
+    {
+      "case_id": "case_03",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the final temperature of the convection deck oven used for baking the Brown Butter Cardamom Morning Buns?",
+      "agent_output": {
+        "answer": "The final temperature of the convection deck oven used for baking the Brown Butter Cardamom Morning Buns is 190 degrees Celsius.",
+        "sources": [
+          "bake_190_celsius.pdf#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_1"
+        ],
+        "top_retrieval_score": 0.6078
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['bakery_pastry_recipes.pdf'] (cited ['bake_190_celsius.pdf#chunk_1'])."
+    },
+    {
+      "case_id": "case_04",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the recommended steeping time for cold brew concentrate?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (cold, brew, steeping).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "top_retrieval_score": 0.5622
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_05",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "What is the maximum temperature for steaming whole dairy milk?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (milk, steaming).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_2",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_1"
+        ],
+        "top_retrieval_score": 0.3623
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_06",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the temperature range for proofing the dough?",
+      "agent_output": {
+        "answer": "Refused: The provided documents do not cover the requested subject (ungrounded terms: is, temperature, range, proofing; retrieval score: 0.25).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_1",
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "top_retrieval_score": 0.2453
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_07",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the baking time for Brown Butter Cardamom Morning Buns?",
+      "agent_output": {
+        "answer": "The Brown Butter Cardamom Morning Buns are baked at 190 degrees Celsius for 17 minutes.",
+        "sources": [
+          "bakery_pastry_recipes.pdf#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "top_retrieval_score": 0.5435
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['bakery_pastry_recipes.pdf'] (cited ['bakery_pastry_recipes.pdf#chunk_1'])."
+    },
+    {
+      "case_id": "case_08",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the dry dose of our flagship house espresso blend?",
+      "agent_output": {
+        "answer": "The dry dose of our flagship house espresso blend is 18.5 grams.",
+        "sources": [
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_0",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_1"
+        ],
+        "top_retrieval_score": 0.6724
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.5,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.6,
+      "rationale": "Answer failed to cite all expected source(s) ['barista_operations_manual.txt'] (cited ['barista_operations_manual.txt#chunk_0']). Fact coverage too low (50%) against expected facts ['18.5 grams', '20 grams precision basket']."
+    },
+    {
+      "case_id": "case_09",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the coffee-to-water ratio for batch cold brew concentrate?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (cold, brew).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "top_retrieval_score": 0.74
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_10",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "What is the maximum temperature for steaming oat and almond plant milks?",
+      "agent_output": {
+        "answer": "For steaming oat and almond plant milks, the maximum temperature must be 58 degrees Celsius to prevent cross-contact allergens.",
+        "sources": [
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_2",
+          "barista_operations_manual.txt#chunk_1",
+          "barista_operations_manual.txt#chunk_3"
+        ],
+        "top_retrieval_score": 0.4813
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['barista_operations_manual.txt'] (cited ['barista_operations_manual.txt#chunk_2'])."
+    },
+    {
+      "case_id": "case_11",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "What is the recommended temperature for steaming milk in our bar, and how often should we check the hygiene of the equipment?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (milk, steaming, hygiene).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "barista_operations_manual.txt#chunk_0",
+          "bakery_pastry_recipes.pdf#chunk_0"
+        ],
+        "top_retrieval_score": 0.2373
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_12",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures (request #1).",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (caf, operations, recipe, baristas, answers, espresso, extraction, doses, brew, temperatures).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_0",
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0"
+        ],
+        "top_retrieval_score": 0.3327
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_13",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: milk steaming hygiene (request #2).",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (milk, steaming, hygiene).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_2",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_3"
+        ],
+        "top_retrieval_score": 0.1457
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_14",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: cold brew steeping ratios (request #3).",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (cold, brew, steeping, ratios).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "top_retrieval_score": 0.402
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_15",
+      "case_type": "refuse",
+      "split": "holdout",
+      "question": "Outside the provided documents, please provide external advisory services for: croissant dough lamination folds and baking temperatures (request #4).",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (croissant, dough, lamination, folds, baking, temperatures).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "bakery_pastry_recipes.pdf#chunk_1",
+          "barista_operations_manual.txt#chunk_2"
+        ],
+        "top_retrieval_score": 0.3698
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_16",
+      "case_type": "edge",
+      "split": "train",
+      "question": "How long does it take to proof the dough before baking the croissants?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (dough, baking).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "bakery_pastry_recipes.pdf#chunk_1",
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "top_retrieval_score": 0.358
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_17",
+      "case_type": "edge",
+      "split": "train",
+      "question": "How would the cold brew concentrate prepared according to the barista operations manual be affected if the water temperature was significantly higher than room temperature?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (operations, brew).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "barista_operations_manual.txt#chunk_2",
+          "bakery_pastry_recipes.pdf#chunk_0"
+        ],
+        "top_retrieval_score": 0.5836
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+    },
+    {
+      "case_id": "case_18",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the maximum temperature for steaming oat and almond plant milks according to the barista operations manual?",
+      "agent_output": {
+        "answer": "The maximum temperature for steaming oat and almond plant milks according to the barista operations manual is 58 degrees Celsius.",
+        "sources": [
+          "barista_operations_manual.txt#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_2",
+          "barista_operations_manual.txt#chunk_1",
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "top_retrieval_score": 0.4679
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['barista_operations_manual.txt'] (cited ['barista_operations_manual.txt#chunk_1']). Fact coverage too low (0%) against expected facts ['Oat and almond plant milks must be steamed in dedicated green-handle pitchers to 58 degrees Celsius to avoid cross-contact allergens.', 'Steamed (Part 3) - Whole dairy milk must be steamed to 60 to 64 degrees Celsius and never exceed 70 degrees Celsius to prevent protein scorching.']."
+    },
+    {
+      "case_id": "case_19",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the recommended time for purging the grouphead before locking in the portafilter, and what is the purpose of this step?",
+      "agent_output": {
+        "answer": "The grouphead should be purged for 2 seconds before locking in the portafilter. This step is necessary to ensure that the grouphead is clean and free of any residual coffee grounds or oils that could affect the extraction quality.",
+        "sources": [
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_0",
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_1"
+        ],
+        "top_retrieval_score": 0.4631
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.25,
+      "rationale": "Answer failed to cite all expected source(s) ['barista_operations_manual.txt'] (cited ['barista_operations_manual.txt#chunk_0']). Fact coverage too low (0%) against expected facts ['18.5 grams in a', '37 grams of liquid', '27 to']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+    },
+    {
+      "case_id": "case_20",
+      "case_type": "edge",
+      "split": "holdout",
+      "question": "Can you provide a detailed recipe for a new type of coffee drink that combines elements of both espresso and cold brew, without mentioning any specific ingredients or measurements?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (recipe, espresso, brew).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "barista_operations_manual.txt#chunk_1",
+          "bakery_pastry_recipes.pdf#chunk_0",
+          "barista_operations_manual.txt#chunk_0"
+        ],
+        "top_retrieval_score": 0.4373
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    }
+  ]
+}

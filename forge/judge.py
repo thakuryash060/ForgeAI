@@ -1,15 +1,17 @@
-"""Phase 7: Layered Hybrid Judge (Deterministic + LLM Rubric) with Bias Defenses and Built-In Judge Calibration Set."""
+"""Phase 7: Layered Hybrid Judge (Deterministic + LLM Rubric) with Bias Defenses, Built-In Synthetic Calibration, and Human-Labeled Benchmark Calibration."""
 
 from __future__ import annotations
 
+import json
 import re
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
 
 from forge.evalgen import verify_fact_in_chunk
 from forge.ingest import IngestedCorpus, tokenize
 from forge.llm import LLMClient, load_prompt_template
-from forge.schemas import AgentOutputContract, EvalCase, JudgeResult
+from forge.schemas import AgentOutputContract, CorpusProfile, DocumentChunk, EvalCase, JudgeResult, SingleDocProfile
 
 
 class _LLMJudgeVerdict(BaseModel):
@@ -49,22 +51,19 @@ def check_source_grounding_deterministic(
     - `source_grounded`: Did `output.sources` cite the expected document(s)?
     """
     if case.should_refuse:
-        # For a refusal case, grounding passes if it didn't hallucinate fake citations
         return True, len(output.sources) == 0
 
     if not case.expected_sources:
         return True, True
 
-    retrieved_docs = {cid.split("#")[0] for cid in output.retrieved_chunks}
-    cited_docs = set(output.sources)
+    retrieved_docs = {cid.split("#")[0].strip() for cid in output.retrieved_chunks}
+    cited_docs = {s.split("#")[0].strip() for s in output.sources if s and s.strip()}
 
-    # Check if expected sources were retrieved
     if len(case.expected_sources) == 1:
         exp_doc = case.expected_sources[0]
         in_top_k = exp_doc in retrieved_docs or exp_doc in cited_docs
         grounded = exp_doc in cited_docs
     else:
-        # Multi-document edge case: require all expected sources in retrieved/cited for full grounding
         in_top_k = all(d in retrieved_docs or d in cited_docs for d in case.expected_sources)
         grounded = all(d in cited_docs for d in case.expected_sources)
 
@@ -103,15 +102,12 @@ def check_faithfulness_deterministic(
     if not reference_pool.strip():
         return False
 
-    # Extract specific multi-digit numbers or part codes from the answer
     claimed_numbers = re.findall(r"\b\d{2,6}(?:\.\d+)?\b", output.answer)
     for num in claimed_numbers:
         if num not in reference_pool:
-            # Allow simple rounded integers if decimal appears in reference
             if num.split(".")[0] not in reference_pool:
                 return False
 
-    # Verify token overlap between answer content and retrieved context
     ans_tokens = [t for t in tokenize(output.answer) if len(t) >= 4]
     if ans_tokens:
         ref_tokens = set(tokenize(reference_pool))
@@ -134,6 +130,7 @@ def score_case(
     - Position bias (single-answer binary rubric, never A-vs-B).
     - Self-preference bias (`use_judge_model=True` routes to secondary model family at temperature 0).
     - Verbosity bias (scores strictly on `expected_facts` coverage and citation faithfulness).
+    - Misbehaving judge defense: deterministic numeric & grounding checks override optimistic LLM verdicts.
     """
     chunk_map = {c.chunk_id: c.text for c in corpus.chunks}
     retrieved_text = "\n".join(chunk_map.get(cid, "") for cid in output.retrieved_chunks)
@@ -166,7 +163,6 @@ def score_case(
             rationale=rationale,
         )
 
-    # Answerable or non-refusal Edge case
     if actual_refused and not case.should_refuse:
         in_top_k, _ = check_source_grounding_deterministic(case, output, corpus)
         return JudgeResult(
@@ -190,28 +186,37 @@ def score_case(
     det_fact_score = check_fact_coverage_deterministic(case.expected_facts, output.answer)
     det_faithful = check_faithfulness_deterministic(output, retrieved_text)
 
-    prompt_tmpl = load_prompt_template("judge_faithfulness.txt")
-    prompt = prompt_tmpl.format(
-        question=case.question,
-        expected_facts=", ".join(case.expected_facts),
-        retrieved_context=retrieved_text[:1500],
-        agent_answer=output.answer,
-    )
-
-    llm_verdict = llm.generate(
-        schema=_LLMJudgeVerdict,
-        prompt=prompt,
-        stage="judge_faithfulness",
-        use_judge_model=True,
-        temperature=0.0,
-        fallback_fn=lambda: _LLMJudgeVerdict(
-            paraphrase_fact_match=(det_fact_score >= 0.65),
+    # If deterministic checks already establish failure without possibility of paraphrase recovery
+    # (e.g., empty/missing citations, fabricated numbers, or < 0.34 fact coverage), skip the
+    # redundant LLM judge call to prevent self-contradiction and conserve tokens/latency.
+    if not source_grounded or not det_faithful or det_fact_score < 0.34:
+        llm_verdict = _LLMJudgeVerdict(
+            paraphrase_fact_match=False,
             faithfulness_pass=det_faithful,
-            rationale="Deterministic fact & numeric faithfulness verification.",
-        ),
-    )
+            rationale="Deterministic grounding/numeric/fact-floor check decided failure.",
+        )
+    else:
+        prompt_tmpl = load_prompt_template("judge_faithfulness.txt")
+        prompt = prompt_tmpl.format(
+            question=case.question,
+            expected_facts=", ".join(case.expected_facts),
+            retrieved_context=retrieved_text[:1500],
+            agent_answer=output.answer,
+        )
 
-    # Combine deterministic primary score with LLM paraphrase judgment
+        llm_verdict = llm.generate(
+            schema=_LLMJudgeVerdict,
+            prompt=prompt,
+            stage="judge_faithfulness",
+            use_judge_model=True,
+            temperature=0.0,
+            fallback_fn=lambda: _LLMJudgeVerdict(
+                paraphrase_fact_match=(det_fact_score >= 0.65),
+                faithfulness_pass=det_faithful,
+                rationale="Deterministic fact & numeric faithfulness verification.",
+            ),
+        )
+
     final_fact_score = det_fact_score
     if det_fact_score < 0.65 and llm_verdict.paraphrase_fact_match and det_fact_score >= 0.34:
         final_fact_score = round(min(1.0, det_fact_score + 0.25), 4)
@@ -261,13 +266,128 @@ def score_case(
     )
 
 
-def run_judge_calibration() -> Dict[str, Any]:
+def run_human_labeled_judge_benchmark(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     """
-    Phase 7 Differentiator: Built-in Judge Calibration Set.
-    Tests the Judge against 6 synthetic cases (known-good grounded answers, planted numeric hallucinations,
-    false refusals, missed refusals, and verbose fluff without key facts) and reports the Judge's own accuracy.
+    Test the hybrid Judge against a committed human-labeled evaluation dataset
+    (`demo_data/human_labeled_judge_benchmark.json`, 12 human-annotated examples across HR, Ship Spares,
+    Charterparty Legal, Cafe Handbook, and API Docs covering paraphrased correct answers, subtle numeric
+    hallucinations, missing citations, false refusals, missed refusals, and verbose fluff) and report
+    precision, recall, and accuracy against human labels.
     """
-    from forge.schemas import CorpusProfile, DocumentChunk, SingleDocProfile
+    bench_path = Path(__file__).resolve().parent.parent / "demo_data" / "human_labeled_judge_benchmark.json"
+    if not bench_path.exists():
+        return {
+            "dataset_path": "demo_data/human_labeled_judge_benchmark.json",
+            "total_human_labeled_cases": 0,
+            "correct_judgments": 0,
+            "human_agreement_accuracy": 0.0,
+            "details": [],
+        }
+
+    raw_items = json.loads(bench_path.read_text(encoding="utf-8"))
+    active_llm = llm or LLMClient(offline=True)
+
+    correct_count = 0
+    tp = fp = tn = fn = 0
+    details: List[Dict[str, Any]] = []
+
+    for item in raw_items:
+        chunk = DocumentChunk(
+            chunk_id=item["chunk_id"],
+            doc_name=item["doc_name"],
+            doc_type="pdf",
+            section_heading=item.get("section_heading", "Policy"),
+            text=item["context_text"],
+            char_count=len(item["context_text"]),
+        )
+        profile = CorpusProfile(
+            folder_path="human_benchmark",
+            folder_hash="hbench",
+            total_docs=1,
+            total_chunks=1,
+            total_chars=len(item["context_text"]),
+            avg_doc_chars=float(len(item["context_text"])),
+            has_csv_tables=False,
+            table_heavy_ratio=0.0,
+            all_topics=[],
+            documents=[
+                SingleDocProfile(
+                    doc_name=item["doc_name"],
+                    doc_type="pdf",
+                    title=item["doc_name"],
+                    summary="Human benchmark reference document.",
+                    chunk_count=1,
+                    total_chars=len(item["context_text"]),
+                )
+            ],
+        )
+        corpus = IngestedCorpus(profile=profile, chunks=[chunk], csv_tables={})
+        case = EvalCase(
+            id=item["id"],
+            type=item.get("case_type", "answerable"),
+            question=item["question"],
+            expected_sources=item.get("expected_sources", [item["doc_name"]]),
+            expected_facts=item.get("expected_facts", []),
+            should_refuse=item.get("should_refuse", False),
+            provenance=item["chunk_id"],
+        )
+        output = AgentOutputContract(
+            answer=item["candidate_answer"],
+            sources=item.get("cited_sources", []),
+            refused=item.get("candidate_refused", False),
+            retrieved_chunks=item.get("retrieved_chunks", [item["chunk_id"]]),
+        )
+
+        res = score_case(case, output, corpus, active_llm)
+        human_pass = bool(item["human_label_pass"])
+        matched = (res.passed == human_pass)
+        if matched:
+            correct_count += 1
+        if human_pass and res.passed:
+            tp += 1
+        elif not human_pass and res.passed:
+            fp += 1
+        elif not human_pass and not res.passed:
+            tn += 1
+        else:
+            fn += 1
+
+        details.append(
+            {
+                "id": item["id"],
+                "domain": item.get("domain", "general"),
+                "failure_mode_tested": item.get("failure_mode_tested", ""),
+                "human_label_pass": human_pass,
+                "human_annotator_note": item.get("human_annotator_note", ""),
+                "judge_passed": res.passed,
+                "agreement": matched,
+                "judge_rationale": res.rationale,
+            }
+        )
+
+    total = max(1, len(raw_items))
+    acc = round(correct_count / total, 4)
+    precision = round(tp / max(1, tp + fp), 4)
+    recall = round(tp / max(1, tp + fn), 4)
+    return {
+        "dataset_path": "demo_data/human_labeled_judge_benchmark.json",
+        "total_human_labeled_cases": len(raw_items),
+        "correct_judgments": correct_count,
+        "human_agreement_accuracy": acc,
+        "precision": precision,
+        "recall": recall,
+        "details": details,
+    }
+
+
+def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
+    """
+    Phase 7 Differentiator:
+    1. Built-in 6-case synthetic sanity calibration suite.
+    2. 12-case Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`) reporting
+       agreement accuracy, precision, and recall against human annotations.
+    """
+    active_llm = llm or LLMClient(offline=True)
 
     dummy_chunk = DocumentChunk(
         chunk_id="policy.pdf#chunk_0",
@@ -299,7 +419,6 @@ def run_judge_calibration() -> Dict[str, Any]:
         ],
     )
     corpus = IngestedCorpus(profile=dummy_profile, chunks=[dummy_chunk], csv_tables={})
-    llm = LLMClient()
 
     ans_case = EvalCase(
         id="cal_01",
@@ -395,7 +514,7 @@ def run_judge_calibration() -> Dict[str, Any]:
     correct_count = 0
     details = []
     for label, case, out, expected_pass in calibration_suite:
-        res = score_case(case, out, corpus, llm)
+        res = score_case(case, out, corpus, active_llm)
         matched = (res.passed == expected_pass)
         if matched:
             correct_count += 1
@@ -409,10 +528,18 @@ def run_judge_calibration() -> Dict[str, Any]:
             }
         )
 
-    accuracy = round(correct_count / len(calibration_suite), 4)
+    synthetic_acc = round(correct_count / len(calibration_suite), 4)
+    human_bench = run_human_labeled_judge_benchmark(active_llm)
+
+    combined_correct = correct_count + human_bench.get("correct_judgments", 0)
+    combined_total = len(calibration_suite) + human_bench.get("total_human_labeled_cases", 0)
+    combined_acc = round(combined_correct / max(1, combined_total), 4)
+
     return {
-        "total_cases": len(calibration_suite),
-        "correct_judgments": correct_count,
-        "judge_accuracy": accuracy,
+        "total_cases": combined_total,
+        "correct_judgments": combined_correct,
+        "judge_accuracy": combined_acc,
+        "synthetic_6_case_accuracy": synthetic_acc,
+        "human_labeled_benchmark": human_bench,
         "details": details,
     }

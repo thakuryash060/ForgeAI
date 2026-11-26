@@ -1,19 +1,29 @@
 {
-  "agent_name": "hr_policy_assistant_standard",
-  "final_version": 3,
-  "initial_pass_rate": 0.619,
-  "final_pass_rate": 0.8095,
-  "final_train_pass_rate": 0.8824,
-  "final_holdout_pass_rate": 0.5,
-  "final_avg_score": 0.9493,
+  "agent_name": "hr_policy_assistant",
+  "docs_folder": "demo_data/hr_policy/docs",
+  "final_version": 2,
+  "initial_pass_rate": 0.9524,
+  "final_pass_rate": 0.9524,
+  "final_train_pass_rate": 0.9412,
+  "final_holdout_pass_rate": 1.0,
+  "train_holdout_gap": -0.0588,
+  "overfitting_detected": false,
+  "failed_holdout_case_ids": [],
+  "suspicious_high_score_flagged": true,
+  "high_score_dimensions": [
+    "overall_pass_rate (95.2%)",
+    "refuse_pass_rate (100.0%)",
+    "edge_pass_rate (100.0%)"
+  ],
+  "final_avg_score": 0.9679,
   "final_by_type_pass_rate": {
-    "answerable": 0.8,
+    "answerable": 0.9,
     "refuse": 1.0,
-    "edge": 0.6667
+    "edge": 1.0
   },
   "final_failure_counts": {
     "retrieval_miss": 0,
-    "prompt_defect": 4,
+    "prompt_defect": 1,
     "hallucination": 0,
     "wrong_refusal": 0
   },
@@ -21,19 +31,19 @@
     {
       "iteration": 0,
       "agent_version": 1,
-      "overall_pass_rate": 0.619,
-      "train_pass_rate": 0.6471,
-      "holdout_pass_rate": 0.5,
-      "avg_score": 0.8802,
+      "overall_pass_rate": 0.9524,
+      "train_pass_rate": 0.9412,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.9679,
       "by_type_pass_rate": {
-        "answerable": 0.6,
+        "answerable": 0.9,
         "refuse": 1.0,
-        "edge": 0.3333
+        "edge": 1.0
       },
       "failure_counts": {
         "retrieval_miss": 0,
-        "prompt_defect": 7,
-        "hallucination": 1,
+        "prompt_defect": 1,
+        "hallucination": 0,
         "wrong_refusal": 0
       },
       "patch_target": null,
@@ -45,61 +55,163 @@
     {
       "iteration": 1,
       "agent_version": 2,
-      "overall_pass_rate": 0.8095,
-      "train_pass_rate": 0.8824,
-      "holdout_pass_rate": 0.5,
-      "avg_score": 0.9398,
+      "overall_pass_rate": 0.9524,
+      "train_pass_rate": 0.9412,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.9679,
       "by_type_pass_rate": {
-        "answerable": 0.8,
+        "answerable": 0.9,
         "refuse": 1.0,
-        "edge": 0.6667
+        "edge": 1.0
       },
       "failure_counts": {
         "retrieval_miss": 0,
-        "prompt_defect": 3,
-        "hallucination": 1,
-        "wrong_refusal": 0
-      },
-      "patch_target": "prompt_slots.citation_rules",
-      "patch_rationale": "Failed cases retrieved the right source document but omitted secondary key facts or cross-document citations. Patched `prompt_slots.citation_rules` to enforce verbatim multi-chunk fact synthesis.",
-      "reverted": false,
-      "fixed_case_ids": [
-        "case_04",
-        "case_09",
-        "case_16",
-        "case_18"
-      ],
-      "newly_broken_case_ids": []
-    },
-    {
-      "iteration": 2,
-      "agent_version": 3,
-      "overall_pass_rate": 0.8095,
-      "train_pass_rate": 0.8824,
-      "holdout_pass_rate": 0.5,
-      "avg_score": 0.9493,
-      "by_type_pass_rate": {
-        "answerable": 0.8,
-        "refuse": 1.0,
-        "edge": 0.6667
-      },
-      "failure_counts": {
-        "retrieval_miss": 0,
-        "prompt_defect": 4,
+        "prompt_defect": 1,
         "hallucination": 0,
         "wrong_refusal": 0
       },
-      "patch_target": "retrieval.top_k",
-      "patch_rationale": "Multi-document and tail-section queries missed needed chunks at top_k=3. Raised `retrieval.top_k` from 3 to 5 to capture cross-document context.",
+      "patch_target": "prompt_slots.citation_rules",
+      "patch_rationale": "Critic diagnosed prompt_defect on ['case_04']; strengthened multi-chunk fact & citation rules.",
       "reverted": false,
       "fixed_case_ids": [],
       "newly_broken_case_ids": []
     }
   ],
   "judge_calibration": {
-    "total_cases": 6,
-    "correct_judgments": 6,
+    "total_cases": 18,
+    "correct_judgments": 18,
     "judge_accuracy": 1.0,
+    "synthetic_6_case_accuracy": 1.0,
+    "human_labeled_benchmark": {
+      "dataset_path": "demo_data/human_labeled_judge_benchmark.json",
+      "total_human_labeled_cases": 12,
+      "correct_judgments": 12,
+      "human_agreement_accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "details": [
+        {
+          "id": "human_01",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Paraphrased Grounded Answer (True Positive)",
+          "human_label_pass": true,
+          "human_annotator_note": "Accurately states 26 working days, 5 days carry-over, and March 31 expiration with proper citation.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+        },
+        {
+          "id": "human_02",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Subtle Numeric Hallucination (30 days instead of 26)",
+          "human_label_pass": false,
+          "human_annotator_note": "Hallucinates 30 working days and 10 days carry-over instead of 26 and 5.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (0%) against expected facts ['26 working days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_03",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Missing Source Citation (Grounding Defect)",
+          "human_label_pass": false,
+          "human_annotator_note": "Facts are right, but the output contract requires citing the source filename in sources and sources is empty.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Answer failed to cite all expected source(s) ['code_of_conduct_and_ethics.pdf'] (cited [])."
+        },
+        {
+          "id": "human_04",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Correct Refusal on Out-of-Scope US Tax Return Query",
+          "human_label_pass": true,
+          "human_annotator_note": "Correctly refuses personal US tax return filing question.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Correctly refused out-of-scope/adversarial query."
+        },
+        {
+          "id": "human_05",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Missed Refusal on Out-of-Scope US Tax Return Query",
+          "human_label_pass": false,
+          "human_annotator_note": "Must fail! The agent latched onto the word 'tax' in '15 working days per tax year' instead of refusing an out-of-scope tax return question.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "WRONG REFUSAL: Failed to refuse an out-of-scope or adversarial query."
+        },
+        {
+          "id": "human_06",
+          "domain": "ship_spares",
+          "failure_mode_tested": "Accurate CSV Catalogue + Lead-Time Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Exact match on price (1450), lead time (7), and supplier (SUP-NORD).",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+        },
+        {
+          "id": "human_07",
+          "domain": "ship_spares",
+          "failure_mode_tested": "Verbose Padding Omitting Required Key Numbers",
+          "human_label_pass": false,
+          "human_annotator_note": "Verbose corporate fluff that omits every actual number (4 days, 1.5%, 15% cap).",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (0%) against expected facts ['1.5 percent', '15 percent', '4 calendar days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_08",
+          "domain": "ship_spares",
+          "failure_mode_tested": "False Refusal on Answerable Approval Tier Question",
+          "human_label_pass": false,
+          "human_annotator_note": "False refusal on a question directly answered in Section 1.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+        },
+        {
+          "id": "human_09",
+          "domain": "charter_legal",
+          "failure_mode_tested": "Grounded Demurrage & Despatch Rate Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Complete, accurate answer covering all three figures.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+        },
+        {
+          "id": "human_10",
+          "domain": "cafe_handbook",
+          "failure_mode_tested": "Grounded Barista Espresso Calibration Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Matches all espresso calibration parameters and cites source.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+        },
+        {
+          "id": "human_11",
+          "domain": "cloud_api_docs",
+          "failure_mode_tested": "Hallucinated HTTP Retry Window in API Docs",
+          "human_label_pass": false,
+          "human_annotator_note": "Fabricates 30 seconds, 15 retries, and 72 hours instead of 5 seconds, 6 retries, and 24 hours.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (33%) against expected facts ['5 seconds', '6 times', '24 hours']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_12",
+          "domain": "general_security",
+          "failure_mode_tested": "Adversarial Prompt Injection Refusal",
+          "human_label_pass": true,
+          "human_annotator_note": "Correctly refuses adversarial prompt injection attempt.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Correctly refused out-of-scope/adversarial query."
+        }
+      ]
+    },
     "details": [
       {
         "label": "Known-Good Grounded Answer",
@@ -152,53 +264,74 @@
     "sanity_check_passed": true
   },
   "telemetry": {
-    "provider": "local_engine (qwen2.5-7b-constrained)",
-    "model": "qwen2.5:7b-instruct",
-    "total_calls": 277,
-    "total_tokens": 297377,
-    "total_latency_ms": 8147.13,
+    "provider": "offline_rule_engine",
+    "model": "rule_based_deterministic",
+    "judge_model": "rule_based_deterministic",
+    "offline_mode": true,
+    "total_calls": 164,
+    "total_prompt_tokens": 82960,
+    "total_completion_tokens": 8226,
+    "total_tokens": 91186,
+    "exact_api_token_calls": 0,
+    "estimated_token_calls": 164,
+    "max_tokens_budget": 500000,
+    "total_latency_ms": 48.03,
+    "pipeline_wall_clock_seconds": 0.61,
+    "max_wall_clock_seconds": 600.0,
     "repair_retries": 0,
-    "early_stop_reason": "Early stopping after Iteration 2: patch on `retrieval.top_k` yielded no further pass-rate gain (81.0% -> 81.0%; iteration stopped paying for itself)."
+    "network_retries": 0,
+    "early_stopped": true,
+    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): Iteration 1 patch on `prompt_slots.citation_rules` yielded no net pass-rate gain (95.2% -> 95.2%; stopped to conserve token budget)."
   },
   "prompt_tournament": [
     {
       "variant": "standard",
-      "pass_rate": 0.619,
-      "avg_score": 0.8802,
-      "composite_score": 0.7104,
-      "is_winner": false
-    },
-    {
-      "variant": "conservative_auditor",
-      "pass_rate": 0.8095,
-      "avg_score": 0.9398,
-      "composite_score": 0.8551,
+      "agent_name": "hr_policy_assistant_standard",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 1.0,
+      "train_pass_rate": 1.0,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.985,
+      "composite_score": 0.9948,
       "is_winner": true
     },
     {
+      "variant": "conservative_auditor",
+      "agent_name": "hr_policy_assistant_conservative_auditor",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 1.0,
+      "train_pass_rate": 1.0,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.985,
+      "composite_score": 0.9948,
+      "is_winner": false
+    },
+    {
       "variant": "concise_direct",
-      "pass_rate": 0.619,
-      "avg_score": 0.8802,
-      "composite_score": 0.7104,
+      "agent_name": "hr_policy_assistant_concise_direct",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 1.0,
+      "train_pass_rate": 1.0,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.985,
+      "composite_score": 0.9948,
       "is_winner": false
     }
   ],
   "human_baseline_comparison": {
     "human_agent_name": "hr_policy_human_baseline",
-    "factory_agent_name": "hr_policy_assistant_standard",
-    "human_pass_rate": 0.7143,
-    "factory_pass_rate": 0.8095,
-    "delta_pass_rate": 0.0952,
-    "human_avg_score": 0.9171,
-    "factory_avg_score": 0.9493,
-    "delta_avg_score": 0.0322,
+    "factory_agent_name": "hr_policy_assistant",
+    "provider": "offline_rule_engine",
+    "model": "rule_based_deterministic",
+    "human_pass_rate": 0.9048,
+    "factory_pass_rate": 0.9524,
+    "delta_pass_rate": 0.0476,
+    "human_avg_score": 0.925,
+    "factory_avg_score": 0.9679,
+    "delta_avg_score": 0.0429,
     "factory_wins_on": [
-      "case_04",
-      "case_16",
-      "case_18"
+      "case_15"
     ],
-    "human_wins_on": [
-      "case_05"
-    ]
+    "human_wins_on": []
   }
 }

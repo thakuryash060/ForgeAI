@@ -1,0 +1,1 @@
+I need a developer support assistant for the NimbusPay REST API that explains bearer token rotation, idempotency key retention windows, per-minute rate limits, webhook HMAC signature verification, and looks up HTTP error codes and SLA credits from our error code CSV.

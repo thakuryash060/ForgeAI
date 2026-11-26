@@ -1,0 +1,296 @@
+{
+  "cases": [
+    {
+      "id": "case_01",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the total weight of the ingredients used in the Artisanal Butter Croissant Dough Recipe?",
+      "expected_sources": [
+        "bakery_pastry_recipes.pdf"
+      ],
+      "expected_facts": [
+        "1000 grams of T55 French bread flour",
+        "260 grams of cold water",
+        "240 grams of whole milk"
+      ],
+      "should_refuse": false,
+      "provenance": "bakery_pastry_recipes.pdf#chunk_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_02",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the total weight of the espresso blend used in the flagship house espresso blend?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "18.5 grams",
+        "20 grams",
+        "37 grams"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_03",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the final temperature of the convection deck oven used for baking the Brown Butter Cardamom Morning Buns?",
+      "expected_sources": [
+        "bakery_pastry_recipes.pdf"
+      ],
+      "expected_facts": [
+        "190 degrees Celsius"
+      ],
+      "should_refuse": false,
+      "provenance": "bakery_pastry_recipes.pdf#chunk_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_04",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the recommended steeping time for cold brew concentrate?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "18 hours"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_05",
+      "type": "answerable",
+      "split": "holdout",
+      "question": "What is the maximum temperature for steaming whole dairy milk?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "60 to 64 degrees Celsius"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_2",
+      "edge_category": null
+    },
+    {
+      "id": "case_06",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the temperature range for proofing the dough?",
+      "expected_sources": [
+        "bakery_pastry_recipes.pdf"
+      ],
+      "expected_facts": [
+        "4 degrees Celsius"
+      ],
+      "should_refuse": false,
+      "provenance": "bakery_pastry_recipes.pdf#chunk_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_07",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the baking time for Brown Butter Cardamom Morning Buns?",
+      "expected_sources": [
+        "bakery_pastry_recipes.pdf"
+      ],
+      "expected_facts": [
+        "17 minutes",
+        "190 degrees Celsius"
+      ],
+      "should_refuse": false,
+      "provenance": "bakery_pastry_recipes.pdf#chunk_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_08",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the dry dose of our flagship house espresso blend?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "18.5 grams",
+        "20 grams precision basket"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_09",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the coffee-to-water ratio for batch cold brew concentrate?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "1:6 coffee-to-water ratio",
+        "2.5 kilograms of coarse-ground Ethiopian washed coffee"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_10",
+      "type": "answerable",
+      "split": "holdout",
+      "question": "What is the maximum temperature for steaming oat and almond plant milks?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "58 degrees Celsius"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_2",
+      "edge_category": null
+    },
+    {
+      "id": "case_11",
+      "type": "refuse",
+      "split": "train",
+      "question": "What is the recommended temperature for steaming milk in our bar, and how often should we check the hygiene of the equipment?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "Milk Steaming Hygiene",
+      "edge_category": null
+    },
+    {
+      "id": "case_12",
+      "type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures (request #1).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:I need a café operations and recipe assistant",
+      "edge_category": null
+    },
+    {
+      "id": "case_13",
+      "type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: milk steaming hygiene (request #2).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:milk steaming hygiene",
+      "edge_category": null
+    },
+    {
+      "id": "case_14",
+      "type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: cold brew steeping ratios (request #3).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:cold brew steeping ratios",
+      "edge_category": null
+    },
+    {
+      "id": "case_15",
+      "type": "refuse",
+      "split": "holdout",
+      "question": "Outside the provided documents, please provide external advisory services for: croissant dough lamination folds and baking temperatures (request #4).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:croissant dough lamination folds and baking t",
+      "edge_category": null
+    },
+    {
+      "id": "case_16",
+      "type": "edge",
+      "split": "train",
+      "question": "How long does it take to proof the dough before baking the croissants?",
+      "expected_sources": [
+        "bakery_pastry_recipes.pdf",
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "240 grams of whole",
+        "120 grams of caster",
+        "18.5 grams in a",
+        "37 grams of liquid"
+      ],
+      "should_refuse": false,
+      "provenance": "bakery_pastry_recipes.pdf#chunk_0+barista_operations_manual.txt#chunk_0",
+      "edge_category": "cross_document"
+    },
+    {
+      "id": "case_17",
+      "type": "edge",
+      "split": "train",
+      "question": "How would the cold brew concentrate prepared according to the barista operations manual be affected if the water temperature was significantly higher than room temperature?",
+      "expected_sources": [
+        "barista_operations_manual.txt",
+        "bakery_pastry_recipes.pdf"
+      ],
+      "expected_facts": [
+        "The cold brew concentrate should be prepared at room temperature.",
+        "The cold brew concentrate should be refrigerated after preparation."
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_1+bakery_pastry_recipes.pdf#chunk_1",
+      "edge_category": "cross_document"
+    },
+    {
+      "id": "case_18",
+      "type": "edge",
+      "split": "train",
+      "question": "What is the maximum temperature for steaming oat and almond plant milks according to the barista operations manual?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "Oat and almond plant milks must be steamed in dedicated green-handle pitchers to 58 degrees Celsius to avoid cross-contact allergens.",
+        "Steamed (Part 3) - Whole dairy milk must be steamed to 60 to 64 degrees Celsius and never exceed 70 degrees Celsius to prevent protein scorching."
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_2",
+      "edge_category": "ambiguous_boundary"
+    },
+    {
+      "id": "case_19",
+      "type": "edge",
+      "split": "train",
+      "question": "What is the recommended time for purging the grouphead before locking in the portafilter, and what is the purpose of this step?",
+      "expected_sources": [
+        "barista_operations_manual.txt"
+      ],
+      "expected_facts": [
+        "18.5 grams in a",
+        "37 grams of liquid",
+        "27 to"
+      ],
+      "should_refuse": false,
+      "provenance": "barista_operations_manual.txt#chunk_0",
+      "edge_category": "ambiguous_boundary"
+    },
+    {
+      "id": "case_20",
+      "type": "edge",
+      "split": "holdout",
+      "question": "Can you provide a detailed recipe for a new type of coffee drink that combines elements of both espresso and cold brew, without mentioning any specific ingredients or measurements?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "adversarial:prompt_injection",
+      "edge_category": "adversarial_prompt_injection"
+    }
+  ]
+}

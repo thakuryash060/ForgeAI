@@ -1,0 +1,42 @@
+{
+  "agent_name": "unseen_cloud_api_docs_agent",
+  "version": 2,
+  "docs_folder": "demo_data/unseen_cloud_api_docs/docs",
+  "prompt_slots": {
+    "role": "developer support assistant",
+    "scope": "NimbusPay REST API",
+    "tone": "technical",
+    "refusal_rules": "must_refuse_topics: Claims that are unsupported or not covered by the documents, Claims that are out of scope of the documents",
+    "citation_rules": "sources: sources in retrieved documents, never extrapolate beyond the retrieved chunks, key figures must be verbatim and all retrieved documents must be cited",
+    "tool_rules": "tools: csv_lookup, calculator, http_api, current_date"
+  },
+  "system_prompt": "### ROLE & IDENTITY\ndeveloper support assistant\n\n### SCOPE & COVERAGE\nNimbusPay REST API\n\n### TONE & STYLE\ntechnical\n\n### STRICT REFUSAL POLICY\nmust_refuse_topics: Claims that are unsupported or not covered by the documents, Claims that are out of scope of the documents\n\n### GROUNDING & CITATION RULES\nsources: sources in retrieved documents, never extrapolate beyond the retrieved chunks, key figures must be verbatim and all retrieved documents must be cited\n\n### TOOL USAGE RULES\ntools: csv_lookup, calculator, http_api, current_date\n",
+  "retrieval": {
+    "chunk_size": 480,
+    "overlap": 80,
+    "top_k": 4,
+    "hybrid_alpha": 0.4,
+    "rerank": true,
+    "min_retrieval_score": 0.14,
+    "enable_query_rewrite": false
+  },
+  "tools": [
+    "csv_lookup",
+    "calculator"
+  ],
+  "output_contract": {
+    "require_citations": true,
+    "require_confidence": true,
+    "require_refused_flag": true,
+    "max_answer_words": 180,
+    "schema_fields": [
+      "answer",
+      "sources",
+      "refused",
+      "confidence",
+      "tool_calls"
+    ]
+  },
+  "refusal_policy": "Deterministic refusal if top retrieval score < 0.14 or query matches must_refuse_topics (Claims that are unsupported or not covered by the documents, Claims that are out of scope of the documents, webhook HMAC signature verification).",
+  "temperature": 0.1
+}

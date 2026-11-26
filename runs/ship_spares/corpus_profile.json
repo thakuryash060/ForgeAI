@@ -1,10 +1,10 @@
 {
   "folder_path": "demo_data/ship_spares/docs",
-  "folder_hash": "6e7664d0f2e4db63",
+  "folder_hash": "4e1a00b7cb29344f",
   "total_docs": 3,
-  "total_chunks": 18,
-  "total_chars": 6312,
-  "avg_doc_chars": 2104.0,
+  "total_chunks": 19,
+  "total_chars": 6527,
+  "avg_doc_chars": 2175.7,
   "has_csv_tables": true,
   "table_heavy_ratio": 0.33,
   "all_topics": [
@@ -16,18 +16,18 @@
     "min order qty",
     "lead time days",
     "supplier code",
+    "Approved Marine Supplier Terms, Volume Discounts",
+    "More / Units / Standard (Part 2)",
+    "endar days from port",
     "percent",
-    "volume",
-    "discount",
-    "more",
-    "approved",
-    "terms",
     "warranty",
     "grants",
-    "vessel",
-    "requisition",
-    "tier",
-    "orders"
+    "delivery",
+    "suppliers",
+    "Vessel Spares Requisition & Monetary Approval",
+    "1. Monetary Requisition Approval Tiers",
+    "or quotes unless covered by an",
+    "Pulsion / Failure / Immobilizes (Part 4)"
   ],
   "documents": [
     {
@@ -66,43 +66,52 @@
     {
       "doc_name": "supplier_terms_and_discounts.pdf",
       "doc_type": "pdf",
-      "title": "Supplier Terms And Discounts",
-      "summary": "PDF document covering percent, volume, discount, more. Preview: Approved Marine Supplier Terms, Volume Discounts & Warranty SLA (PROC-SUP-2026-01) Section 1. Approved Suppliers and Volume Discount Tiers SUP-NORD (Nordic Marine Propulsion AB): Grants an 8 percent volume discount on single line-item orders with a...",
+      "title": "Approved Marine Supplier Terms, Volume Discounts",
+      "summary": "PDF document covering Approved Marine Supplier Terms, Volume Discounts, More / Units / Standard (Part 2), endar days from port, percent. Preview: Approved Marine Supplier Terms, Volume Discounts & Warranty SLA (PROC-SUP-2026-01) Section 1. Approved Suppliers and Volume Discount Tiers SUP-NORD (Nordic Marine Propulsion AB): Grants an 8 percent volume discount on single line-item orders with a...",
       "top_topics": [
+        "Approved Marine Supplier Terms, Volume Discounts",
+        "More / Units / Standard (Part 2)",
+        "endar days from port",
         "percent",
-        "volume",
-        "discount",
-        "more",
-        "approved",
-        "terms",
         "warranty",
-        "grants"
+        "grants",
+        "delivery",
+        "suppliers"
       ],
-      "headings": [],
+      "headings": [
+        "Approved Marine Supplier Terms, Volume Discounts",
+        "More / Units / Standard (Part 2)",
+        "endar days from port"
+      ],
       "csv_columns": [],
       "chunk_count": 3,
-      "total_chars": 1522,
+      "total_chars": 1598,
       "is_table_heavy": false
     },
     {
       "doc_name": "vessel_procurement_approval_matrix.pdf",
       "doc_type": "pdf",
-      "title": "Vessel Procurement Approval Matrix",
-      "summary": "PDF document covering vessel, requisition, tier, orders. Preview: Vessel Spares Requisition & Monetary Approval Matrix (PROC-GOV-2026-02) Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chief Engineer or assigned Technical...",
+      "title": "Vessel Spares Requisition & Monetary Approval",
+      "summary": "PDF document covering Vessel Spares Requisition & Monetary Approval, 1. Monetary Requisition Approval Tiers, or quotes unless covered by an, Pulsion / Failure / Immobilizes (Part 4). Preview: Vessel Spares Requisition & Monetary Approval Matrix (PROC-GOV-2026-02) Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chief Engineer or assigned Technical...",
       "top_topics": [
-        "vessel",
-        "requisition",
-        "tier",
+        "Vessel Spares Requisition & Monetary Approval",
+        "1. Monetary Requisition Approval Tiers",
+        "or quotes unless covered by an",
+        "Pulsion / Failure / Immobilizes (Part 4)",
         "orders",
         "value",
         "fleet",
-        "emergency",
-        "class-a"
+        "emergency"
       ],
-      "headings": [],
+      "headings": [
+        "Vessel Spares Requisition & Monetary Approval",
+        "Section 1. Monetary Requisition Approval Tiers",
+        "or quotes unless covered by an",
+        "Pulsion / Failure / Immobilizes (Part 4)"
+      ],
       "csv_columns": [],
-      "chunk_count": 3,
-      "total_chars": 1587,
+      "chunk_count": 4,
+      "total_chars": 1726,
       "is_table_heavy": false
     }
   ]

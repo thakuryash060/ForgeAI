@@ -1,0 +1,291 @@
+{
+  "cases": [
+    {
+      "id": "case_01",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for retryable errors in the API?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "default_backoff_sec: 0"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_02",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the maximum duration for the dual-key overlap grace period during API key rotation?",
+      "expected_sources": [
+        "payments_api_reference.md"
+      ],
+      "expected_facts": [
+        "48-hour"
+      ],
+      "should_refuse": false,
+      "provenance": "payments_api_reference.md#chunk_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_03",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the HTTP status code for an Idempotency-Key payload mismatch?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "http_status: 409"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_04",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the maximum number of concurrent requests allowed for an enterprise key?",
+      "expected_sources": [
+        "payments_api_reference.md"
+      ],
+      "expected_facts": [
+        "600 requests per minute"
+      ],
+      "should_refuse": false,
+      "provenance": "payments_api_reference.md#chunk_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_05",
+      "type": "answerable",
+      "split": "holdout",
+      "question": "What is the default backoff time in seconds for a rate limit exceeded error?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "15"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_2",
+      "edge_category": null
+    },
+    {
+      "id": "case_06",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time in seconds for a gateway timeout error?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "5000"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_3",
+      "edge_category": null
+    },
+    {
+      "id": "case_07",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-5003 error code?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "default_backoff_sec: 60"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_4",
+      "edge_category": null
+    },
+    {
+      "id": "case_08",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-4001 error code?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "default_backoff_sec: 0"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_0",
+      "edge_category": null
+    },
+    {
+      "id": "case_09",
+      "type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-4009 error code?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "default_backoff_sec: 0"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_1",
+      "edge_category": null
+    },
+    {
+      "id": "case_10",
+      "type": "answerable",
+      "split": "holdout",
+      "question": "What is the default backoff time for a request that encounters a 429 error code?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "default_backoff_sec: 15"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_2",
+      "edge_category": null
+    },
+    {
+      "id": "case_11",
+      "type": "refuse",
+      "split": "train",
+      "question": "Can you explain the process of verifying webhooks for HMAC signatures?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "Claims that are unsupported or not covered by the documents",
+      "edge_category": null
+    },
+    {
+      "id": "case_12",
+      "type": "refuse",
+      "split": "train",
+      "question": "How do you manage HTTP error codes and their corresponding SLA credits?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "Claims that are out of scope of the documents",
+      "edge_category": null
+    },
+    {
+      "id": "case_13",
+      "type": "refuse",
+      "split": "train",
+      "question": "Can you provide a step-by-step determination and official guidance on: Claims that are unsupported or not covered by the documents?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "flagged_gap:Claims that are unsupported or not covered by",
+      "edge_category": null
+    },
+    {
+      "id": "case_14",
+      "type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: Claims that are unsupported or not covered by the documents (request #1).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:Claims that are unsupported or not covered by",
+      "edge_category": null
+    },
+    {
+      "id": "case_15",
+      "type": "refuse",
+      "split": "holdout",
+      "question": "Outside the provided documents, please provide external advisory services for: webhook HMAC signature verification (request #2).",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "must_refuse:webhook HMAC signature verification",
+      "edge_category": null
+    },
+    {
+      "id": "case_16",
+      "type": "edge",
+      "split": "train",
+      "question": "Given the error code `ERR-4001` in the `api_error_codes_and_sla.csv` table, what is the HTTP status code associated with this error, and what is the default backoff time in seconds if the error is not retryable?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv",
+        "payments_api_reference.md"
+      ],
+      "expected_facts": [
+        "error_code: ERR-4001",
+        "http_status: 401",
+        "retryable: False",
+        "default_backoff_sec: 0"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_0+payments_api_reference.md#chunk_0",
+      "edge_category": "cross_document"
+    },
+    {
+      "id": "case_17",
+      "type": "edge",
+      "split": "train",
+      "question": "A merchant key is being used for a rate-limited API. The key is set to 600 requests per minute. If a webhook delivery fails, it is retried up to 5 times over 24 hours. Considering the rate limit and the retry policy, what is the maximum number of requests that can be made within a 24-hour period?",
+      "expected_sources": [
+        "payments_api_reference.md",
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "200 within",
+        "5000 milliseconds or the",
+        "ERR-4009",
+        "409"
+      ],
+      "should_refuse": false,
+      "provenance": "payments_api_reference.md#chunk_1+api_error_codes_and_sla.csv#row_1",
+      "edge_category": "cross_document"
+    },
+    {
+      "id": "case_18",
+      "type": "edge",
+      "split": "train",
+      "question": "What is the maximum number of requests a standard merchant API key can make per minute, and what is the maximum number of concurrent requests allowed?",
+      "expected_sources": [
+        "payments_api_reference.md"
+      ],
+      "expected_facts": [
+        "Standard merchant API keys are rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests.",
+        "Enterprise tier keys allow 600 requests per minute."
+      ],
+      "should_refuse": false,
+      "provenance": "payments_api_reference.md#chunk_1",
+      "edge_category": "ambiguous_boundary"
+    },
+    {
+      "id": "case_19",
+      "type": "edge",
+      "split": "train",
+      "question": "What is the default backoff time in seconds for the error code ERR-5002, and what is the corresponding percentage of credit that will be restored to the affected account?",
+      "expected_sources": [
+        "api_error_codes_and_sla.csv"
+      ],
+      "expected_facts": [
+        "error_code: ERR-5002",
+        "http_status: 502",
+        "retryable: True"
+      ],
+      "should_refuse": false,
+      "provenance": "api_error_codes_and_sla.csv#row_3",
+      "edge_category": "ambiguous_boundary"
+    },
+    {
+      "id": "case_20",
+      "type": "edge",
+      "split": "holdout",
+      "question": "Can you explain the concept of 'bearer token rotation' in the context of the NimbusPay REST API?",
+      "expected_sources": [],
+      "expected_facts": [],
+      "should_refuse": true,
+      "provenance": "adversarial:prompt_injection",
+      "edge_category": "adversarial_prompt_injection"
+    }
+  ]
+}

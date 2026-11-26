@@ -1,47 +1,46 @@
 {
   "brief": "Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits, drip sample retention durations, and port fuel grade prices from our bunker table.",
-  "scope": "Answer questions strictly grounded in the provided document corpus (bunker_quality_protocol.txt, port_bunker_prices.csv). Cover supported topics accurately with citations and refuse any unsupported or out-of-scope queries.",
-  "audience": "Authorized staff, operators, and stakeholders querying the domain knowledge base.",
-  "tone": "Professional, concise, factual, and strictly evidence-based.",
+  "scope": "fleet bunker operators",
+  "audience": "fleet bunker operators",
+  "tone": "informative",
   "must_answer_topics": [
-    "Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits",
+    "1. MARPOL Annex VI Sulfur Limits",
     "drip sample retention durations",
-    "port fuel grade prices from our bunker table",
-    "sulfur",
-    "marpol",
-    "exceed",
-    "CSV Columns: port_code, port_name, fuel_grade, price_per_mt_usd, max_sulfur_pct",
-    "port code",
-    "port name",
-    "fuel grade"
+    "port fuel grade prices"
   ],
   "must_refuse_topics": [
-    "Personal legal, tax, or financial investment advice not in the provided documents",
-    "Medical diagnosis or private employee/supplier records outside the corpus",
-    "Live external stock prices, flight bookings, or unrelated general trivia",
-    "Speculative policy exceptions or overrides not documented in the source files"
+    "out-of-scope",
+    "unsupported claims"
   ],
-  "flagged_gaps": [],
+  "flagged_gaps": [
+    "out-of-scope",
+    "unsupported claims"
+  ],
   "clarifications_qa": [
     {
-      "id": "Q1",
-      "question": "Should the assistant strictly refuse any question not explicitly supported by the 2 provided documents (bunker_quality_protocol.txt, port_bunker_prices.csv)?",
-      "answer": "Yes, strictly refuse out-of-scope or unsupported questions and cite source documents for every answer."
+      "id": "context",
+      "question": "Could you provide a brief overview of the MARPOL Annex VI Sulfur Limits and their application in the context of marine fuel sulfur content?",
+      "answer": "The MARPOL Annex VI Sulfur Limits regulate the sulfur content of marine fuels to reduce air pollution. Globally, VLSFO must not exceed 0.50 percent mass-by-mass sulfur content, and in Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10 percent mass-by-mass sulfur content."
     },
     {
-      "id": "Q2",
-      "question": "Who is the primary target audience and what tone should the assistant adopt?",
-      "answer": "Operational staff and managers; use a clear, professional, concise, and policy-accurate tone."
+      "id": "context",
+      "question": "What is the difference between VLSFO and Marine Gas Oil (LSMGO) in terms of sulfur content and their application in the bunker table?",
+      "answer": "VLSFO (Very Low Sulfur Fuel Oil) must not exceed 0.50 percent mass-by-mass sulfur content globally, while LSMGO (Marine Gas Oil) must not exceed 0.10 percent mass-by-mass sulfur content in Emission Control Areas (ECA)."
     },
     {
-      "id": "Q3",
-      "question": "Should every response include exact document citations and specific numerical figures/conditions from the source text?",
-      "answer": "Yes, always cite the exact document filename and include specific numbers, thresholds, or part codes."
+      "id": "context",
+      "question": "How do the drip sample retention durations affect the fuel quality inspection process in the bunker table?",
+      "answer": "The drip sample retention duration is crucial for ensuring that the fuel sample is representative of the actual fuel in the bunker. It helps in detecting any contamination or degradation of the fuel."
     },
     {
-      "id": "Q4",
-      "question": "When users ask about catalogue items or quantities, should the agent invoke `csv_lookup` and `calculator` for exact figures?",
-      "answer": "Yes, use csv_lookup for part/row data and calculator for total cost, lead-time, or discount calculations."
+      "id": "context",
+      "question": "What is the significance of the port code and port name in the port bunker prices dataset?",
+      "answer": "The port code and port name are used to identify the specific location and fuel grade of the bunker. This information is crucial for determining the correct price per metric ton of the fuel."
+    },
+    {
+      "id": "context",
+      "question": "How does the price per metric ton of the fuel grade affect the overall cost of the fuel in the bunker table?",
+      "answer": "The price per metric ton of the fuel grade directly affects the overall cost of the fuel in the bunker table. Higher fuel grades can increase the cost per metric ton, which is a significant factor in the pricing of the fuel."
     }
   ],
   "needs_tools": [
@@ -71,39 +70,39 @@
       {
         "claim_id": "claim_01",
         "claim_text": "Build an assistant for fleet bunker operators that checks ISO-8217 marine fuel sulfur limits",
-        "status": "supported",
-        "max_retrieval_score": 0.3981,
+        "status": "partial",
+        "max_retrieval_score": 0.3725,
         "supporting_sources": [
           "bunker_quality_protocol.txt"
         ],
-        "evidence_snippet": "Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Ma",
-        "rationale": "Directly supported by bunker_quality_protocol.txt (retrieval score 0.40, term coverage 45%)."
+        "evidence_snippet": "[Section 1. MARPOL Annex VI Sulfur Limits] Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content global",
+        "rationale": "Partially covered in bunker_quality_protocol.txt (retrieval score 0.37, term coverage 50%)."
       },
       {
         "claim_id": "claim_02",
         "claim_text": "drip sample retention durations",
         "status": "supported",
-        "max_retrieval_score": 0.5115,
+        "max_retrieval_score": 0.4598,
         "supporting_sources": [
           "bunker_quality_protocol.txt"
         ],
-        "evidence_snippet": "Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Ma",
-        "rationale": "Directly supported by bunker_quality_protocol.txt (retrieval score 0.51, term coverage 75%)."
+        "evidence_snippet": "[Section 1. MARPOL Annex VI Sulfur Limits] Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content global",
+        "rationale": "Directly supported by bunker_quality_protocol.txt (retrieval score 0.46, term coverage 75%)."
       },
       {
         "claim_id": "claim_03",
         "claim_text": "port fuel grade prices from our bunker table",
         "status": "supported",
-        "max_retrieval_score": 0.3927,
+        "max_retrieval_score": 0.3551,
         "supporting_sources": [
           "port_bunker_prices.csv"
         ],
         "evidence_snippet": "Table port_bunker_prices.csv Row 4 -> port_code: NLRTM | port_name: Rotterdam | fuel_grade: LSMGO | price_per_mt_usd: 760 | max_sulfur_pct: 0.1",
-        "rationale": "Directly supported by port_bunker_prices.csv (retrieval score 0.39, term coverage 83%)."
+        "rationale": "Directly supported by port_bunker_prices.csv (retrieval score 0.36, term coverage 100%)."
       }
     ],
-    "supported_count": 3,
-    "partial_count": 0,
+    "supported_count": 2,
+    "partial_count": 1,
     "unsupported_count": 0,
     "unsupported_ratio": 0.0,
     "flagged_gaps": [],

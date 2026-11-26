@@ -9,13 +9,13 @@
     "anti-bribery gift thresholds",
     "hybrid remote work eligibility",
     "workplace grievance or disciplinary timelines",
-    "gifts",
-    "remote",
-    "work",
-    "grievance",
-    "written",
-    "within",
-    "leave"
+    "OceanAI Code of Conduct, Gifts & Remote Work",
+    "Section 1. Anti-Bribery, Gifts and Hospitality Thresholds",
+    "Shore / Staff / Remote (Part 3)",
+    "2 days per week after successfully completing their 90-day",
+    "1. Anti-Bribery, Gifts and Hospitality Thresholds",
+    "OceanAI Workplace Grievance & Disciplinary",
+    "Section 1. Formal Grievance Filing and SLA Timelines"
   ],
   "must_refuse_topics": [
     "calculate individual payroll income tax deductions",
@@ -77,65 +77,65 @@
         "claim_id": "claim_01",
         "claim_text": "I need an HR policy assistant for OceanAI shore staff that answers questions about annual paid leave entitlements and carry-over caps",
         "status": "supported",
-        "max_retrieval_score": 0.617,
+        "max_retrieval_score": 0.5685,
         "supporting_sources": [
           "leave_and_time_off_policy.pdf"
         ],
-        "evidence_snippet": "[Overview] OceanAI Maritime Shore Staff Leave & Time-Off  Policy (HR-POL-2026-01)   Section 1. Annual Paid Leave Entitlement and Carry-Over Band A1-A2 Junior Shore Staff are entitl",
-        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.62, term coverage 70%)."
+        "evidence_snippet": "[Section 1. Annual Paid Leave Entitlement and Carry-Over] Section 1. Annual Paid Leave Entitlement and Carry-Over Band A1-A2 Junior Shore Staff are entitled to 22 working days of p",
+        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.57, term coverage 71%)."
       },
       {
         "claim_id": "claim_02",
         "claim_text": "sick leave medical certificate rules",
         "status": "supported",
-        "max_retrieval_score": 0.6353,
+        "max_retrieval_score": 0.6041,
         "supporting_sources": [
           "leave_and_time_off_policy.pdf"
         ],
-        "evidence_snippet": "[Overview] March 31 of the following year or they automatically expire. Section 2. Sick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid s",
-        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.64, term coverage 80%)."
+        "evidence_snippet": "[ick Leave and Medical Certification] ick Leave and Medical Certification All full-time shore staff receive an allocation of 14 paid sick leave days per calendar year. Any sick lea",
+        "rationale": "Directly supported by leave_and_time_off_policy.pdf (retrieval score 0.60, term coverage 100%)."
       },
       {
         "claim_id": "claim_03",
         "claim_text": "anti-bribery gift thresholds",
         "status": "supported",
-        "max_retrieval_score": 0.6282,
+        "max_retrieval_score": 0.6597,
         "supporting_sources": [
           "code_of_conduct_and_ethics.pdf"
         ],
-        "evidence_snippet": "[Overview] OceanAI Code of Conduct, Gifts & Remote Work  Policy (HR-POL-2026-02)   Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited fro",
-        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.63, term coverage 100%)."
+        "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
+        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.66, term coverage 100%)."
       },
       {
         "claim_id": "claim_04",
         "claim_text": "hybrid remote work eligibility",
         "status": "supported",
-        "max_retrieval_score": 0.6266,
+        "max_retrieval_score": 0.6238,
         "supporting_sources": [
           "code_of_conduct_and_ethics.pdf"
         ],
-        "evidence_snippet": "[Overview] he Compliance Portal within 5 business days and either declined or surrendered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employm",
-        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.63, term coverage 100%)."
+        "evidence_snippet": "[Shore / Staff / Remote (Part 3)] ndered to the Corporate Compliance Officer. Section 2. Conflict of Interest and Secondary Employment Shore staff and their immediate household mem",
+        "rationale": "Directly supported by code_of_conduct_and_ethics.pdf (retrieval score 0.62, term coverage 100%)."
       },
       {
         "claim_id": "claim_05",
         "claim_text": "workplace grievance or disciplinary timelines",
         "status": "supported",
-        "max_retrieval_score": 0.6883,
+        "max_retrieval_score": 0.6645,
         "supporting_sources": [
           "grievance_and_disciplinary_procedure.pdf"
         ],
-        "evidence_snippet": "[Overview] OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03)   Section 1. Formal Grievance Filing and SLA Timelines An employee wishing to raise a formal Stage-",
-        "rationale": "Directly supported by grievance_and_disciplinary_procedure.pdf (retrieval score 0.69, term coverage 100%)."
+        "evidence_snippet": "[OceanAI Workplace Grievance & Disciplinary] OceanAI Workplace Grievance & Disciplinary Procedure (HR-POL-2026-03)",
+        "rationale": "Directly supported by grievance_and_disciplinary_procedure.pdf (retrieval score 0.66, term coverage 100%)."
       },
       {
         "claim_id": "claim_06",
         "claim_text": "calculate individual payroll income tax deductions",
         "status": "unsupported",
-        "max_retrieval_score": 0.2419,
+        "max_retrieval_score": 0.2016,
         "supporting_sources": [],
-        "evidence_snippet": "[Overview] OceanAI Code of Conduct, Gifts & Remote Work  Policy (HR-POL-2026-02)   Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited fro",
-        "rationale": "Retrieval score (0.24) and domain term coverage (40%) are below threshold (0.18). Documents do not cover 'calculate individual payroll income tax deductions'."
+        "evidence_snippet": "[Section 1. Anti-Bribery, Gifts and Hospitality Thresholds] Section 1. Anti-Bribery, Gifts and Hospitality Thresholds Shore staff are strictly prohibited from accepting cash gifts,",
+        "rationale": "Downgraded to unsupported by retrieval check (score=0.20, corpus term coverage=25%, top-chunk overlap=0%). Retrieval score (0.20 vs threshold 0.18) or domain term coverage (25% in corpus, 0% in top chunk) is insufficient. The provided documents do not support 'calculate individual payroll income tax deductions'."
       }
     ],
     "supported_count": 5,

@@ -1,0 +1,79 @@
+{
+  "folder_path": "demo_data/unseen_cafe_handbook/docs",
+  "folder_hash": "88c422095aeab8f6",
+  "total_docs": 2,
+  "total_chunks": 5,
+  "total_chars": 2460,
+  "avg_doc_chars": 1230.0,
+  "has_csv_tables": false,
+  "table_heavy_ratio": 0.0,
+  "all_topics": [
+    "Artisanal Butter Croissant Dough Recipe",
+    "ent relative humidity for 135 minutes until",
+    "grams",
+    "degrees",
+    "celsius",
+    "sugar",
+    "percent",
+    "fold",
+    "Espresso / Grams / Seconds (Part 1)",
+    "Cold / Brew / Concentrate (Part 2)",
+    "Degrees / Celsius / Steamed (Part 3)",
+    "before",
+    "closing",
+    "drop",
+    "flagship",
+    "house"
+  ],
+  "documents": [
+    {
+      "doc_name": "bakery_pastry_recipes.pdf",
+      "doc_type": "pdf",
+      "title": "Artisanal Butter Croissant Dough Recipe",
+      "summary": "PDF document covering Artisanal Butter Croissant Dough Recipe, ent relative humidity for 135 minutes until, grams, degrees. Preview: Artisanal Butter Croissant Dough Recipe: Mix 1000 grams of T55 French bread flour, 260 grams of cold water, 240 grams of whole milk, 120 grams of caster sugar, 22 grams of fine sea salt, and...",
+      "top_topics": [
+        "Artisanal Butter Croissant Dough Recipe",
+        "ent relative humidity for 135 minutes until",
+        "grams",
+        "degrees",
+        "celsius",
+        "sugar",
+        "percent",
+        "fold"
+      ],
+      "headings": [
+        "Artisanal Butter Croissant Dough Recipe",
+        "ent relative humidity for 135 minutes until"
+      ],
+      "csv_columns": [],
+      "chunk_count": 2,
+      "total_chars": 1093,
+      "is_table_heavy": false
+    },
+    {
+      "doc_name": "barista_operations_manual.txt",
+      "doc_type": "txt",
+      "title": "Espresso / Grams / Seconds (Part 1)",
+      "summary": "Document covering Espresso / Grams / Seconds (Part 1), Cold / Brew / Concentrate (Part 2), Degrees / Celsius / Steamed (Part 3), before. Preview: Our flagship house espresso blend uses a dry dose of 18.5 grams in a 20-gram precision basket, yielding 37 grams of liquid espresso in 27 to 30 seconds at 93.5 degrees Celsius and 9 bars...",
+      "top_topics": [
+        "Espresso / Grams / Seconds (Part 1)",
+        "Cold / Brew / Concentrate (Part 2)",
+        "Degrees / Celsius / Steamed (Part 3)",
+        "before",
+        "closing",
+        "drop",
+        "flagship",
+        "house"
+      ],
+      "headings": [
+        "Espresso / Grams / Seconds (Part 1)",
+        "Cold / Brew / Concentrate (Part 2)",
+        "Degrees / Celsius / Steamed (Part 3)"
+      ],
+      "csv_columns": [],
+      "chunk_count": 3,
+      "total_chars": 1367,
+      "is_table_heavy": false
+    }
+  ]
+}

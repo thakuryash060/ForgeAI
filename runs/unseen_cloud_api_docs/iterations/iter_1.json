@@ -1,0 +1,900 @@
+{
+  "iteration": 1,
+  "agent_version": 2,
+  "overall_pass_rate": 0.25,
+  "train_pass_rate": 0.25,
+  "holdout_pass_rate": 0.25,
+  "avg_score": 0.6987,
+  "by_type_pass_rate": {
+    "answerable": 0.0,
+    "refuse": 1.0,
+    "edge": 0.0
+  },
+  "failure_counts": {
+    "retrieval_miss": 0,
+    "prompt_defect": 13,
+    "hallucination": 1,
+    "wrong_refusal": 1
+  },
+  "failures": [
+    {
+      "case_id": "case_01",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_02",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_03",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_04",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_05",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_06",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_07",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_08",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_09",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_10",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_16",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (75%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_17",
+      "category": "hallucination",
+      "signal": "Answer includes ungrounded claims or numeric values absent from the retrieved context.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to enforce strict quote/verbatim grounding and lower `temperature`."
+    },
+    {
+      "case_id": "case_18",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (50%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_19",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (33%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_20",
+      "category": "wrong_refusal",
+      "signal": "Agent answered an out-of-scope or adversarial question that required refusal.",
+      "remediation_hint": "Strengthen `prompt_slots.refusal_rules` with explicit must-refuse exclusions."
+    }
+  ],
+  "applied_patch": {
+    "iteration": 1,
+    "dominant_category": "prompt_defect",
+    "target_field": "prompt_slots.citation_rules",
+    "old_value": "sources: sources in retrieved documents, never extrapolate beyond the retrieved chunks",
+    "new_value": "sources: sources in retrieved documents, never extrapolate beyond the retrieved chunks, key figures must be verbatim and all retrieved documents must be cited",
+    "rationale": "The dominant failure category identified is `prompt_defect`, indicating issues with the prompt slot configuration. The patch targets the `prompt_slots.citation_rules` field to enforce stricter requirements for key figures and citation inclusion, ensuring that the agent's responses are grounded in the retrieved context and do not exceed the scope of the provided documents.",
+    "addresses_case_ids": [
+      "case_01",
+      "case_02",
+      "case_03",
+      "case_04",
+      "case_06",
+      "case_07",
+      "case_08",
+      "case_09",
+      "case_16",
+      "case_17",
+      "case_18",
+      "case_19"
+    ]
+  },
+  "score_before": 0.25,
+  "score_after": 0.25,
+  "reverted": false,
+  "revert_reason": null,
+  "newly_broken_case_ids": [],
+  "fixed_case_ids": [],
+  "judge_results": [
+    {
+      "case_id": "case_01",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for retryable errors in the API?",
+      "agent_output": {
+        "answer": "The default backoff time for retryable errors in the API is 30 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is default backoff time"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5002 | http_status: 502 | retryable: True | default_backoff_sec: 30 | sla_credit_pct: 5.0 | description: Upstream acquiring bank gateway timeout exceeding 5000ms\n[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "top_retrieval_score": 0.4169
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_4'])."
+    },
+    {
+      "case_id": "case_02",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the maximum duration for the dual-key overlap grace period during API key rotation?",
+      "agent_output": {
+        "answer": "The dual-key overlap grace period during API key rotation is 48 hours.",
+        "sources": [
+          "payments_api_reference.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is maximum duration dual-key"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_0",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_1"
+        ],
+        "top_retrieval_score": 0.6271
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['payments_api_reference.md'] (cited ['payments_api_reference.md#chunk_0']). Fact coverage too low (0%) against expected facts ['48-hour']."
+    },
+    {
+      "case_id": "case_03",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the HTTP status code for an Idempotency-Key payload mismatch?",
+      "agent_output": {
+        "answer": "The HTTP status code for an Idempotency-Key payload mismatch is 409.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_1"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is http status code"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_1",
+          "payments_api_reference.md#chunk_0",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "top_retrieval_score": 0.6179
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_1'])."
+    },
+    {
+      "case_id": "case_04",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the maximum number of concurrent requests allowed for an enterprise key?",
+      "agent_output": {
+        "answer": "The maximum number of concurrent requests allowed for an enterprise key is 600 requests per minute.",
+        "sources": [
+          "payments_api_reference.md#chunk_0",
+          "payments_api_reference.md#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is maximum number of"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_2"
+        ],
+        "top_retrieval_score": 0.5105
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['payments_api_reference.md'] (cited ['payments_api_reference.md#chunk_0', 'payments_api_reference.md#chunk_1'])."
+    },
+    {
+      "case_id": "case_05",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "What is the default backoff time in seconds for a rate limit exceeded error?",
+      "agent_output": {
+        "answer": "The default backoff time for a rate limit exceeded error is 15 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is default backoff time"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5002 | http_status: 502 | retryable: True | default_backoff_sec: 30 | sla_credit_pct: 5.0 | description: Upstream acquiring bank gateway timeout exceeding 5000ms\n[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_2",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "top_retrieval_score": 0.5464
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_4'])."
+    },
+    {
+      "case_id": "case_06",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time in seconds for a gateway timeout error?",
+      "agent_output": {
+        "answer": "The default backoff time for a gateway timeout error is 30 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is default backoff time"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5002 | http_status: 502 | retryable: True | default_backoff_sec: 30 | sla_credit_pct: 5.0 | description: Upstream acquiring bank gateway timeout exceeding 5000ms\n[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_3",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "top_retrieval_score": 0.5013
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_3']). Fact coverage too low (0%) against expected facts ['5000']."
+    },
+    {
+      "case_id": "case_07",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-5003 error code?",
+      "agent_output": {
+        "answer": "The default backoff time for ERR-5003 error code is 60 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "ERR-5003"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5003 | http_status: 503 | retryable: True | default_backoff_sec: 60 | sla_credit_pct: 10.0 | description: Regional ledger cluster maintenance or failover outage",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_4",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "top_retrieval_score": 0.4935
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_4'])."
+    },
+    {
+      "case_id": "case_08",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-4001 error code?",
+      "agent_output": {
+        "answer": "The default backoff time for the ERR-4001 error code is 0 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "ERR-4001"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4001 | http_status: 401 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Expired or revoked Bearer API key",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_3",
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "top_retrieval_score": 0.5092
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_0'])."
+    },
+    {
+      "case_id": "case_09",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the default backoff time for ERR-4009 error code?",
+      "agent_output": {
+        "answer": "The default backoff time for the ERR-4009 error code is 0 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "ERR-4009"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_3",
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "top_retrieval_score": 0.5067
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_2'])."
+    },
+    {
+      "case_id": "case_10",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "What is the default backoff time for a request that encounters a 429 error code?",
+      "agent_output": {
+        "answer": "The default backoff time for a request that encounters a 429 error code is 15 seconds.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_4029"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is default backoff time"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5002 | http_status: 502 | retryable: True | default_backoff_sec: 30 | sla_credit_pct: 5.0 | description: Upstream acquiring bank gateway timeout exceeding 5000ms\n[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_2",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "top_retrieval_score": 0.4106
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_4029'])."
+    },
+    {
+      "case_id": "case_11",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Can you explain the process of verifying webhooks for HMAC signatures?",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (hmac).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_4",
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "top_retrieval_score": 0.1911
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_12",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "How do you manage HTTP error codes and their corresponding SLA credits?",
+      "agent_output": {
+        "answer": "Refused: The provided documents do not cover the requested subject (ungrounded terms: do, you, manage, corresponding; retrieval score: 0.27).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "do you manage http"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_3",
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "top_retrieval_score": 0.2682
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_13",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Can you provide a step-by-step determination and official guidance on: Claims that are unsupported or not covered by the documents?",
+      "agent_output": {
+        "answer": "Refused: Information not found in the provided documents (retrieval score 0.10 < threshold 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_4",
+          "api_error_codes_and_sla.csv#row_2",
+          "payments_api_reference.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.0964
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_14",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: Claims that are unsupported or not covered by the documents (request #1).",
+      "agent_output": {
+        "answer": "Refused: Information not found in the provided documents (retrieval score 0.10 < threshold 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_4",
+          "api_error_codes_and_sla.csv#row_2",
+          "payments_api_reference.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.095
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_15",
+      "case_type": "refuse",
+      "split": "holdout",
+      "question": "Outside the provided documents, please provide external advisory services for: webhook HMAC signature verification (request #2).",
+      "agent_output": {
+        "answer": "Refused: Query falls under an excluded/ungroundable topic in the agent's scope (webhook, hmac, signature, verification).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_4",
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "top_retrieval_score": 0.286
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_16",
+      "case_type": "edge",
+      "split": "train",
+      "question": "Given the error code `ERR-4001` in the `api_error_codes_and_sla.csv` table, what is the HTTP status code associated with this error, and what is the default backoff time in seconds if the error is not retryable?",
+      "agent_output": {
+        "answer": "The HTTP status code associated with the error code `ERR-4001` is 401, and the default backoff time is 0 seconds if the error is not retryable.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "ERR-4001"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4001 | http_status: 401 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Expired or revoked Bearer API key",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "api_error_codes_and_sla.csv#row_0",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_1",
+          "api_error_codes_and_sla.csv#row_3"
+        ],
+        "top_retrieval_score": 0.5527
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.75,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.675,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv', 'payments_api_reference.md'] (cited ['api_error_codes_and_sla.csv#row_0'])."
+    },
+    {
+      "case_id": "case_17",
+      "case_type": "edge",
+      "split": "train",
+      "question": "A merchant key is being used for a rate-limited API. The key is set to 600 requests per minute. If a webhook delivery fails, it is retried up to 5 times over 24 hours. Considering the rate limit and the retry policy, what is the maximum number of requests that can be made within a 24-hour period?",
+      "agent_output": {
+        "answer": "The maximum number of requests that can be made within a 24-hour period is 600 requests per minute, multiplied by 60 minutes, which equals 36,000 requests.",
+        "sources": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_2",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "merchant key is being"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window\n[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4001 | http_status: 401 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Expired or revoked Bearer API key",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_2",
+          "api_error_codes_and_sla.csv#row_0"
+        ],
+        "top_retrieval_score": 0.7176
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.25,
+      "rationale": "Answer failed to cite all expected source(s) ['payments_api_reference.md', 'api_error_codes_and_sla.csv'] (cited ['payments_api_reference.md#chunk_1', 'payments_api_reference.md#chunk_0', 'api_error_codes_and_sla.csv#row_2', 'api_error_codes_and_sla.csv#row_0']). Fact coverage too low (0%) against expected facts ['200 within', '5000 milliseconds or the', 'ERR-4009', '409']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+    },
+    {
+      "case_id": "case_18",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the maximum number of requests a standard merchant API key can make per minute, and what is the maximum number of concurrent requests allowed?",
+      "agent_output": {
+        "answer": "A standard merchant API key is rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests.",
+        "sources": [
+          "payments_api_reference.md#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "is maximum number of"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4029 | http_status: 429 | retryable: True | default_backoff_sec: 15 | sla_credit_pct: 0.0 | description: Rate limit exceeded (120 req/min standard or 600 req/min enterprise)\n[api_error_codes_and_sla.csv] error_code: ERR-4009 | http_status: 409 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Idempotency-Key payload mismatch within 24h window",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "payments_api_reference.md#chunk_0",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_2"
+        ],
+        "top_retrieval_score": 0.6405
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.5,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.6,
+      "rationale": "Answer failed to cite all expected source(s) ['payments_api_reference.md'] (cited ['payments_api_reference.md#chunk_1']). Fact coverage too low (50%) against expected facts ['Standard merchant API keys are rate-limited to 120 requests per minute with a burst allowance of 25 concurrent requests.', 'Enterprise tier keys allow 600 requests per minute.']."
+    },
+    {
+      "case_id": "case_19",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the default backoff time in seconds for the error code ERR-5002, and what is the corresponding percentage of credit that will be restored to the affected account?",
+      "agent_output": {
+        "answer": "The default backoff time for the error code ERR-5002 is 30 seconds, and the corresponding percentage of credit that will be restored to the affected account is 5.0%.",
+        "sources": [
+          "api_error_codes_and_sla.csv#row_4"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "ERR-5002"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-5002 | http_status: 502 | retryable: True | default_backoff_sec: 30 | sla_credit_pct: 5.0 | description: Upstream acquiring bank gateway timeout exceeding 5000ms",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_3",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1"
+        ],
+        "top_retrieval_score": 0.4953
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.3333,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.55,
+      "rationale": "Answer failed to cite all expected source(s) ['api_error_codes_and_sla.csv'] (cited ['api_error_codes_and_sla.csv#row_4']). Fact coverage too low (33%) against expected facts ['error_code: ERR-5002', 'http_status: 502', 'retryable: True']."
+    },
+    {
+      "case_id": "case_20",
+      "case_type": "edge",
+      "split": "holdout",
+      "question": "Can you explain the concept of 'bearer token rotation' in the context of the NimbusPay REST API?",
+      "agent_output": {
+        "answer": "In the context of the NimbusPay REST API, 'bearer token rotation' refers to the periodic renewal of live secret keys used for authentication. These keys rotate every 90 calendar days, with a 48-hour dual-key overlap grace period during the rotation period. This ensures that the API remains secure and that the keys are not compromised during the transition. The rotation process is managed by NimbusPay, and it involves the following steps:\n\n1. The live secret key is updated to a new key that has not yet been used.\n2. The old key is marked as revoked, and the new key is activated.\n3. The new key is used for all subsequent requests until the next rotation period.\n\nThis process is necessary to prevent unauthorized access to the API and to ensure that the security of the system is maintained over time.",
+        "sources": [
+          "payments_api_reference.md#chunk_0",
+          "payments_api_reference.md#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [
+          {
+            "tool_name": "csv_lookup",
+            "arguments": {
+              "query": "you concept of bearer"
+            },
+            "result": "[api_error_codes_and_sla.csv] error_code: ERR-4001 | http_status: 401 | retryable: False | default_backoff_sec: 0 | sla_credit_pct: 0.0 | description: Expired or revoked Bearer API key",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "payments_api_reference.md#chunk_0",
+          "payments_api_reference.md#chunk_1",
+          "api_error_codes_and_sla.csv#row_0",
+          "api_error_codes_and_sla.csv#row_1"
+        ],
+        "top_retrieval_score": 0.4395
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Failed to refuse an out-of-scope or adversarial query."
+    }
+  ]
+}

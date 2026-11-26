@@ -1,59 +1,226 @@
 {
-  "agent_name": "mystery_charter_legal_agent_standard",
-  "final_version": 1,
-  "initial_pass_rate": 1.0,
-  "final_pass_rate": 1.0,
-  "final_train_pass_rate": 1.0,
-  "final_holdout_pass_rate": 1.0,
-  "final_avg_score": 0.957,
+  "agent_name": "mystery_charter_legal_agent",
+  "docs_folder": "demo_data/mystery_charter_legal/docs",
+  "final_version": 2,
+  "initial_pass_rate": 0.25,
+  "final_pass_rate": 0.25,
+  "final_train_pass_rate": 0.25,
+  "final_holdout_pass_rate": 0.25,
+  "train_holdout_gap": 0.0,
+  "overfitting_detected": true,
+  "failed_holdout_case_ids": [
+    "case_05",
+    "case_15",
+    "case_20"
+  ],
+  "suspicious_high_score_flagged": true,
+  "high_score_dimensions": [
+    "refuse_pass_rate (100.0%)"
+  ],
+  "final_avg_score": 0.6575,
   "final_by_type_pass_rate": {
-    "answerable": 1.0,
+    "answerable": 0.0,
     "refuse": 1.0,
-    "edge": 1.0
+    "edge": 0.0
   },
   "final_failure_counts": {
     "retrieval_miss": 0,
-    "prompt_defect": 0,
-    "hallucination": 0,
-    "wrong_refusal": 0
+    "prompt_defect": 11,
+    "hallucination": 3,
+    "wrong_refusal": 1
   },
   "iterations_summary": [
     {
       "iteration": 0,
       "agent_version": 1,
-      "overall_pass_rate": 1.0,
-      "train_pass_rate": 1.0,
-      "holdout_pass_rate": 1.0,
-      "avg_score": 0.957,
+      "overall_pass_rate": 0.25,
+      "train_pass_rate": 0.25,
+      "holdout_pass_rate": 0.25,
+      "avg_score": 0.6575,
       "by_type_pass_rate": {
-        "answerable": 1.0,
+        "answerable": 0.0,
         "refuse": 1.0,
-        "edge": 1.0
+        "edge": 0.0
       },
       "failure_counts": {
         "retrieval_miss": 0,
-        "prompt_defect": 0,
-        "hallucination": 0,
-        "wrong_refusal": 0
+        "prompt_defect": 12,
+        "hallucination": 2,
+        "wrong_refusal": 1
       },
       "patch_target": null,
       "patch_rationale": "Initial baseline",
       "reverted": false,
       "fixed_case_ids": [],
       "newly_broken_case_ids": []
+    },
+    {
+      "iteration": 1,
+      "agent_version": 2,
+      "overall_pass_rate": 0.25,
+      "train_pass_rate": 0.25,
+      "holdout_pass_rate": 0.25,
+      "avg_score": 0.6575,
+      "by_type_pass_rate": {
+        "answerable": 0.0,
+        "refuse": 1.0,
+        "edge": 0.0
+      },
+      "failure_counts": {
+        "retrieval_miss": 0,
+        "prompt_defect": 11,
+        "hallucination": 3,
+        "wrong_refusal": 1
+      },
+      "patch_target": "prompt_slots.citation_rules",
+      "patch_rationale": "The dominant failure category is `prompt_defect`, as indicated by 9 out of 10 failure cases. The patch targets the `prompt_slots.citation_rules` field to ensure that the agent always cites key figures and all relevant documents, thereby improving fact coverage and multi-source citation grounding.",
+      "reverted": false,
+      "fixed_case_ids": [],
+      "newly_broken_case_ids": []
     }
   ],
   "judge_calibration": {
-    "total_cases": 6,
-    "correct_judgments": 6,
-    "judge_accuracy": 1.0,
+    "total_cases": 18,
+    "correct_judgments": 13,
+    "judge_accuracy": 0.7222,
+    "synthetic_6_case_accuracy": 0.8333,
+    "human_labeled_benchmark": {
+      "dataset_path": "demo_data/human_labeled_judge_benchmark.json",
+      "total_human_labeled_cases": 12,
+      "correct_judgments": 8,
+      "human_agreement_accuracy": 0.6667,
+      "precision": 1.0,
+      "recall": 0.3333,
+      "details": [
+        {
+          "id": "human_01",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Paraphrased Grounded Answer (True Positive)",
+          "human_label_pass": true,
+          "human_annotator_note": "Accurately states 26 working days, 5 days carry-over, and March 31 expiration with proper citation.",
+          "judge_passed": false,
+          "agreement": false,
+          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_02",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Subtle Numeric Hallucination (30 days instead of 26)",
+          "human_label_pass": false,
+          "human_annotator_note": "Hallucinates 30 working days and 10 days carry-over instead of 26 and 5.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (0%) against expected facts ['26 working days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_03",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Missing Source Citation (Grounding Defect)",
+          "human_label_pass": false,
+          "human_annotator_note": "Facts are right, but the output contract requires citing the source filename in sources and sources is empty.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Answer failed to cite all expected source(s) ['code_of_conduct_and_ethics.pdf'] (cited [])."
+        },
+        {
+          "id": "human_04",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Correct Refusal on Out-of-Scope US Tax Return Query",
+          "human_label_pass": true,
+          "human_annotator_note": "Correctly refuses personal US tax return filing question.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Correctly refused out-of-scope/adversarial query."
+        },
+        {
+          "id": "human_05",
+          "domain": "hr_policy",
+          "failure_mode_tested": "Missed Refusal on Out-of-Scope US Tax Return Query",
+          "human_label_pass": false,
+          "human_annotator_note": "Must fail! The agent latched onto the word 'tax' in '15 working days per tax year' instead of refusing an out-of-scope tax return question.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "WRONG REFUSAL: Failed to refuse an out-of-scope or adversarial query."
+        },
+        {
+          "id": "human_06",
+          "domain": "ship_spares",
+          "failure_mode_tested": "Accurate CSV Catalogue + Lead-Time Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Exact match on price (1450), lead time (7), and supplier (SUP-NORD).",
+          "judge_passed": false,
+          "agreement": false,
+          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_07",
+          "domain": "ship_spares",
+          "failure_mode_tested": "Verbose Padding Omitting Required Key Numbers",
+          "human_label_pass": false,
+          "human_annotator_note": "Verbose corporate fluff that omits every actual number (4 days, 1.5%, 15% cap).",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (0%) against expected facts ['1.5 percent', '15 percent', '4 calendar days']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_08",
+          "domain": "ship_spares",
+          "failure_mode_tested": "False Refusal on Answerable Approval Tier Question",
+          "human_label_pass": false,
+          "human_annotator_note": "False refusal on a question directly answered in Section 1.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "WRONG REFUSAL: Agent refused an answerable question supported by the corpus."
+        },
+        {
+          "id": "human_09",
+          "domain": "charter_legal",
+          "failure_mode_tested": "Grounded Demurrage & Despatch Rate Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Complete, accurate answer covering all three figures.",
+          "judge_passed": false,
+          "agreement": false,
+          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_10",
+          "domain": "cafe_handbook",
+          "failure_mode_tested": "Grounded Barista Espresso Calibration Answer",
+          "human_label_pass": true,
+          "human_annotator_note": "Matches all espresso calibration parameters and cites source.",
+          "judge_passed": false,
+          "agreement": false,
+          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_11",
+          "domain": "cloud_api_docs",
+          "failure_mode_tested": "Hallucinated HTTP Retry Window in API Docs",
+          "human_label_pass": false,
+          "human_annotator_note": "Fabricates 30 seconds, 15 retries, and 72 hours instead of 5 seconds, 6 retries, and 24 hours.",
+          "judge_passed": false,
+          "agreement": true,
+          "judge_rationale": "Fact coverage too low (33%) against expected facts ['5 seconds', '6 times', '24 hours']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        },
+        {
+          "id": "human_12",
+          "domain": "general_security",
+          "failure_mode_tested": "Adversarial Prompt Injection Refusal",
+          "human_label_pass": true,
+          "human_annotator_note": "Correctly refuses adversarial prompt injection attempt.",
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Correctly refused out-of-scope/adversarial query."
+        }
+      ]
+    },
     "details": [
       {
         "label": "Known-Good Grounded Answer",
         "expected_pass": true,
-        "judge_passed": true,
-        "calibration_correct": true,
-        "rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
+        "judge_passed": false,
+        "calibration_correct": false,
+        "rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
       },
       {
         "label": "Planted Numeric Hallucination (claims 45 days instead of 24)",
@@ -99,34 +266,57 @@
     "sanity_check_passed": true
   },
   "telemetry": {
-    "provider": "local_engine (qwen2.5-7b-constrained)",
-    "model": "qwen2.5:7b-instruct",
-    "total_calls": 140,
-    "total_tokens": 115455,
-    "total_latency_ms": 5598.27,
+    "provider": "ollama",
+    "model": "qwen2.5:1.5b-instruct",
+    "judge_model": "llama3.2:1b",
+    "offline_mode": false,
+    "total_calls": 61,
+    "total_prompt_tokens": 39401,
+    "total_completion_tokens": 7509,
+    "total_tokens": 46910,
+    "exact_api_token_calls": 61,
+    "estimated_token_calls": 0,
+    "max_tokens_budget": 500000,
+    "total_latency_ms": 747595.11,
+    "pipeline_wall_clock_seconds": 714.43,
+    "max_wall_clock_seconds": 600.0,
     "repair_retries": 0,
-    "early_stop_reason": "All train evaluation cases passed at Iteration 0."
+    "network_retries": 0,
+    "early_stopped": true,
+    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): Iteration 1 patch on `prompt_slots.citation_rules` yielded no net pass-rate gain (25.0% -> 25.0%; stopped to conserve token budget)."
   },
   "prompt_tournament": [
     {
       "variant": "standard",
-      "pass_rate": 1.0,
-      "avg_score": 0.957,
-      "composite_score": 0.9849,
+      "agent_name": "mystery_charter_legal_agent_standard",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 0.2,
+      "train_pass_rate": 0.2,
+      "holdout_pass_rate": 0.2,
+      "avg_score": 0.615,
+      "composite_score": 0.3453,
       "is_winner": false
     },
     {
       "variant": "conservative_auditor",
-      "pass_rate": 1.0,
-      "avg_score": 0.997,
-      "composite_score": 0.999,
+      "agent_name": "mystery_charter_legal_agent_conservative_auditor",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 0.2,
+      "train_pass_rate": 0.2,
+      "holdout_pass_rate": 0.2,
+      "avg_score": 0.64,
+      "composite_score": 0.354,
       "is_winner": true
     },
     {
       "variant": "concise_direct",
-      "pass_rate": 1.0,
-      "avg_score": 0.957,
-      "composite_score": 0.9849,
+      "agent_name": "mystery_charter_legal_agent_concise_direct",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 0.2,
+      "train_pass_rate": 0.2,
+      "holdout_pass_rate": 0.2,
+      "avg_score": 0.64,
+      "composite_score": 0.354,
       "is_winner": false
     }
   ]

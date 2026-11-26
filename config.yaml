@@ -2,24 +2,26 @@
 # All model names, endpoints, budgets, and thresholds are configurable here.
 
 llm:
-  # Supported providers: "ollama", "openai_compatible", "gemini", "heuristic_local"
-  # Set to "auto" to automatically probe Ollama (http://localhost:11434), then OpenAI/Groq/Gemini env vars,
-  # and seamlessly use the local rule-enhanced engine if offline.
+  # Supported providers: "auto", "gemini", "openai_compatible", "ollama", "offline_rule_engine"
+  # By default ("auto"), ForgeAI probes Gemini (LLM_API_KEYS / GEMINI_API_KEY), then Groq/OpenAI-compatible
+  # (GROQ_API_KEY / OPENAI_API_KEY), then local Ollama (http://localhost:11434). If no live model can be reached,
+  # ForgeAI halts with a clear LLMConnectionError unless `--offline` is explicitly passed.
   provider: "auto"
   ollama_base_url: "http://localhost:11434"
   openai_base_url: "https://api.groq.com/openai/v1"
   
-  # Primary generator / agent model (small open model)
-  model: "qwen2.5:7b-instruct"
-  # Secondary judge model (different model family where available to defend against self-preference bias)
-  judge_model: "llama3.1:8b-instruct"
+  # Primary generator / agent model (small open model; use qwen2.5:7b-instruct on GPU or qwen2.5:1.5b-instruct on CPU laptops)
+  model: "qwen2.5:1.5b-instruct"
+  # Secondary judge model (different model family to defend against self-preference bias)
+  judge_model: "llama3.2:1b"
   # Embedding model
   embedding_model: "nomic-embed-text"
 
   temperature: 0.1
   judge_temperature: 0.0
   max_retries: 3
-  timeout_seconds: 60
+  network_retries: 4
+  timeout_seconds: 180
 
 ingestion:
   default_chunk_size: 600

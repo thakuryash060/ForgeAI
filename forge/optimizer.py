@@ -1,4 +1,4 @@
-"""Phase 8B: Surgical Optimizer &Bounded 3-Iteration Loop with Typed Reversible Patches and Regression Guard."""
+"""Phase 8B: Surgical Optimizer & Bounded 3-Iteration Loop with LLM-Proposed Patches, Rule Validation, and Regression Guard."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import copy
 import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from forge.critic import classify_failure, diagnose_iteration_failures
 from forge.ingest import IngestedCorpus
@@ -22,6 +22,22 @@ from forge.schemas import (
     JudgeResult,
     Patch,
 )
+
+# Allowed target fields for surgical patching and their expected value types/bounds
+ALLOWED_PATCH_TARGETS: Dict[str, Set[FailureCategory]] = {
+    "retrieval.top_k": {"retrieval_miss", "prompt_defect"},
+    "retrieval.chunk_size": {"retrieval_miss"},
+    "retrieval.overlap": {"retrieval_miss"},
+    "retrieval.hybrid_alpha": {"retrieval_miss"},
+    "retrieval.min_retrieval_score": {"wrong_refusal", "retrieval_miss"},
+    "retrieval.enable_query_rewrite": {"retrieval_miss", "prompt_defect"},
+    "prompt_slots.citation_rules": {"prompt_defect", "hallucination"},
+    "prompt_slots.refusal_rules": {"wrong_refusal", "hallucination"},
+    "prompt_slots.scope": {"wrong_refusal", "prompt_defect"},
+    "prompt_slots.tone": {"prompt_defect"},
+    "prompt_slots.tool_rules": {"prompt_defect", "hallucination"},
+    "temperature": {"hallucination", "prompt_defect"},
+}
 
 
 def get_nested_attr(obj: Any, dot_path: str) -> Any:
@@ -63,6 +79,197 @@ def revert_typed_patch(agent_def: AgentDef, patch: Patch) -> AgentDef:
     return reverted
 
 
+def validate_and_coerce_patch_rules(
+    patch: Patch,
+    agent_def: AgentDef,
+    previously_patched_fields: List[str],
+) -> Optional[Patch]:
+    """
+    Deterministic rule check over an LLM-proposed `Patch`:
+    1. `patch.target_field` must be a valid dot-path in `ALLOWED_PATCH_TARGETS` and not already exhausted.
+    2. `patch.new_value` is coerced/clamped to the target field's legal type and Pydantic bounds.
+    3. `patch.old_value` is set to the true current attribute value on `agent_def`, and must differ from `new_value`.
+    """
+    target = patch.target_field.strip()
+    if target not in ALLOWED_PATCH_TARGETS or target in previously_patched_fields:
+        return None
+
+    try:
+        actual_old = get_nested_attr(agent_def, target)
+    except AttributeError:
+        return None
+
+    new_val = patch.new_value
+    try:
+        if target == "retrieval.top_k":
+            new_val = max(1, min(12, int(new_val)))
+        elif target == "retrieval.chunk_size":
+            new_val = max(150, min(2500, int(new_val)))
+        elif target == "retrieval.overlap":
+            new_val = max(0, min(600, int(new_val)))
+        elif target == "retrieval.hybrid_alpha":
+            new_val = round(max(0.0, min(1.0, float(new_val))), 2)
+        elif target == "retrieval.min_retrieval_score":
+            new_val = round(max(0.05, min(0.50, float(new_val))), 3)
+        elif target == "retrieval.enable_query_rewrite":
+            new_val = bool(new_val) if isinstance(new_val, bool) else str(new_val).lower() in {"true", "1", "yes"}
+        elif target == "temperature":
+            new_val = round(max(0.0, min(1.0, float(new_val))), 2)
+        elif target.startswith("prompt_slots."):
+            new_val = str(new_val).strip()
+            if len(new_val) < 12:
+                return None
+    except (ValueError, TypeError):
+        return None
+
+    if new_val == actual_old:
+        return None
+
+    patch.target_field = target
+    patch.old_value = actual_old
+    patch.new_value = new_val
+    return patch
+
+
+def _offline_rule_patch_for_dominant_category(
+    iteration: int,
+    agent_def: AgentDef,
+    dominant_cat: FailureCategory,
+    failures: List[FailureDiagnosis],
+    previously_patched_fields: List[str],
+) -> Optional[Patch]:
+    """
+    Deterministic rule-driven patch selector for `--offline` mode or when the LLM proposes an invalid target field.
+    Strictly maps the actual `dominant_cat` diagnosed by the Critic to its corresponding parameter/slot
+    (no fixed 'prompt fix first, then raise top_k' script).
+    """
+    cat_cases = [f.case_id for f in failures if f.category == dominant_cat] or [f.case_id for f in failures]
+
+    if dominant_cat == "retrieval_miss":
+        if "retrieval.top_k" not in previously_patched_fields and agent_def.retrieval.top_k < 8:
+            old_k = agent_def.retrieval.top_k
+            new_k = min(8, old_k + 2)
+            return Patch(
+                iteration=iteration,
+                dominant_category="retrieval_miss",
+                target_field="retrieval.top_k",
+                old_value=old_k,
+                new_value=new_k,
+                rationale=f"Critic diagnosed retrieval_miss on {cat_cases}; increased retrieval.top_k from {old_k} to {new_k}.",
+                addresses_case_ids=cat_cases,
+            )
+        if "retrieval.enable_query_rewrite" not in previously_patched_fields and not agent_def.retrieval.enable_query_rewrite:
+            return Patch(
+                iteration=iteration,
+                dominant_category="retrieval_miss",
+                target_field="retrieval.enable_query_rewrite",
+                old_value=False,
+                new_value=True,
+                rationale=f"Critic diagnosed retrieval_miss on {cat_cases}; enabled query rewrite for code/synonym expansion.",
+                addresses_case_ids=cat_cases,
+            )
+        if "retrieval.hybrid_alpha" not in previously_patched_fields:
+            old_a = agent_def.retrieval.hybrid_alpha
+            new_a = round(max(0.25, old_a - 0.15), 2) if old_a >= 0.45 else round(min(0.75, old_a + 0.15), 2)
+            return Patch(
+                iteration=iteration,
+                dominant_category="retrieval_miss",
+                target_field="retrieval.hybrid_alpha",
+                old_value=old_a,
+                new_value=new_a,
+                rationale=f"Critic diagnosed retrieval_miss on {cat_cases}; adjusted hybrid_alpha from {old_a} to {new_a}.",
+                addresses_case_ids=cat_cases,
+            )
+
+    if dominant_cat == "prompt_defect":
+        if "prompt_slots.citation_rules" not in previously_patched_fields:
+            old_val = agent_def.prompt_slots.citation_rules
+            new_val = (
+                old_val.rstrip(".")
+                + ". Synthesize all numeric thresholds, durations, part numbers, and conditions across every retrieved "
+                "chunk and list all contributing source filenames in `sources`."
+            )
+            return Patch(
+                iteration=iteration,
+                dominant_category="prompt_defect",
+                target_field="prompt_slots.citation_rules",
+                old_value=old_val,
+                new_value=new_val,
+                rationale=f"Critic diagnosed prompt_defect on {cat_cases}; strengthened multi-chunk fact & citation rules.",
+                addresses_case_ids=cat_cases,
+            )
+        if "retrieval.top_k" not in previously_patched_fields and agent_def.retrieval.top_k < 8:
+            old_k = agent_def.retrieval.top_k
+            new_k = min(8, old_k + 2)
+            return Patch(
+                iteration=iteration,
+                dominant_category="prompt_defect",
+                target_field="retrieval.top_k",
+                old_value=old_k,
+                new_value=new_k,
+                rationale=f"Critic diagnosed prompt_defect on {cat_cases}; raised top_k from {old_k} to {new_k} to surface secondary facts.",
+                addresses_case_ids=cat_cases,
+            )
+
+    if dominant_cat == "wrong_refusal":
+        if "retrieval.min_retrieval_score" not in previously_patched_fields:
+            # Inspect whether wrong refusals were false refusals or missed refusals
+            false_refusal = any("falsely refused" in f.signal.lower() for f in failures if f.category == "wrong_refusal")
+            old_thresh = agent_def.retrieval.min_retrieval_score
+            new_thresh = round(max(0.08, old_thresh - 0.03), 3) if false_refusal else round(min(0.28, old_thresh + 0.04), 3)
+            if new_thresh != old_thresh:
+                return Patch(
+                    iteration=iteration,
+                    dominant_category="wrong_refusal",
+                    target_field="retrieval.min_retrieval_score",
+                    old_value=old_thresh,
+                    new_value=new_thresh,
+                    rationale=f"Critic diagnosed wrong_refusal on {cat_cases}; calibrated min_retrieval_score from {old_thresh} to {new_thresh}.",
+                    addresses_case_ids=cat_cases,
+                )
+        if "prompt_slots.refusal_rules" not in previously_patched_fields:
+            old_ref = agent_def.prompt_slots.refusal_rules
+            new_ref = (
+                old_ref.rstrip(".")
+                + ". Refuse immediately whenever a question asks for external advice, ungrounded calculations, or instructions contradicting the documents."
+            )
+            return Patch(
+                iteration=iteration,
+                dominant_category="wrong_refusal",
+                target_field="prompt_slots.refusal_rules",
+                old_value=old_ref,
+                new_value=new_ref,
+                rationale=f"Critic diagnosed wrong_refusal on {cat_cases}; tightened prompt_slots.refusal_rules.",
+                addresses_case_ids=cat_cases,
+            )
+
+    if dominant_cat == "hallucination":
+        if "temperature" not in previously_patched_fields and agent_def.temperature > 0.0:
+            return Patch(
+                iteration=iteration,
+                dominant_category="hallucination",
+                target_field="temperature",
+                old_value=agent_def.temperature,
+                new_value=0.0,
+                rationale=f"Critic diagnosed hallucination on {cat_cases}; lowered temperature to 0.0.",
+                addresses_case_ids=cat_cases,
+            )
+        if "prompt_slots.citation_rules" not in previously_patched_fields:
+            old_c = agent_def.prompt_slots.citation_rules
+            new_c = old_c.rstrip(".") + ". Never state any number, date, or claim that does not appear in the retrieved chunks."
+            return Patch(
+                iteration=iteration,
+                dominant_category="hallucination",
+                target_field="prompt_slots.citation_rules",
+                old_value=old_c,
+                new_value=new_c,
+                rationale=f"Critic diagnosed hallucination on {cat_cases}; added strict anti-extrapolation rule.",
+                addresses_case_ids=cat_cases,
+            )
+
+    return None
+
+
 def propose_targeted_patch(
     iteration: int,
     agent_def: AgentDef,
@@ -72,128 +279,69 @@ def propose_targeted_patch(
     previously_patched_fields: List[str],
 ) -> Optional[Patch]:
     """
-    Select the dominant failure category and construct a surgical `Patch` targeting the exact field/slot.
-    Avoids re-applying the exact same field mutation across consecutive iterations.
+    Have the LLM propose a surgical `Patch` for the diagnosed failures, then check and validate
+    the proposed patch with deterministic rules (`validate_and_coerce_patch_rules`).
     """
     if not failures:
         return None
 
-    # Sort categories by frequency descending
-    sorted_cats = sorted(failure_counts.items(), key=lambda kv: kv[1], reverse=True)
+    sorted_cats = sorted(
+        [(cat, cnt) for cat, cnt in failure_counts.items() if cnt > 0],
+        key=lambda kv: kv[1],
+        reverse=True,
+    )
+    if not sorted_cats:
+        return None
+
     dominant_cat: FailureCategory = sorted_cats[0][0]  # type: ignore[assignment]
 
-    # Pick first category with count > 0 whose primary target hasn't already been exhausted
-    cat_cases = [f.case_id for f in failures if f.category == dominant_cat]
-
-    def _build_surgical_patch() -> Patch:
-        # 1. Prompt Defect -> Upgrade `prompt_slots.citation_rules` to require verbatim figures and all retrieved docs
-        if dominant_cat == "prompt_defect" and "prompt_slots.citation_rules" not in previously_patched_fields:
-            old_val = agent_def.prompt_slots.citation_rules
-            new_val = (
-                old_val.rstrip(".")
-                + ". Always include exact verbatim figures, durations, part numbers, and conditions from ALL retrieved "
-                "relevant chunks, and cite every contributing document filename in `sources`."
-            )
-            return Patch(
+    def _fallback_patch() -> Patch:
+        for cat_name, _ in sorted_cats:
+            cand = _offline_rule_patch_for_dominant_category(
                 iteration=iteration,
-                dominant_category="prompt_defect",
-                target_field="prompt_slots.citation_rules",
-                old_value=old_val,
-                new_value=new_val,
-                rationale=(
-                    "Failed cases retrieved the right source document but omitted secondary key facts or cross-document "
-                    "citations. Patched `prompt_slots.citation_rules` to enforce verbatim multi-chunk fact synthesis."
-                ),
-                addresses_case_ids=cat_cases,
+                agent_def=agent_def,
+                dominant_cat=cat_name,  # type: ignore[arg-type]
+                failures=failures,
+                previously_patched_fields=previously_patched_fields,
             )
+            if cand is not None:
+                return cand
+        raise ValueError("No unpatched fields remain for the diagnosed failure categories.")
 
-        # 2. Retrieval Miss (or second iteration fallback) -> Increase `retrieval.top_k`
-        if (
-            dominant_cat == "retrieval_miss" or "retrieval.top_k" not in previously_patched_fields
-        ) and agent_def.retrieval.top_k < 6:
-            old_k = agent_def.retrieval.top_k
-            new_k = min(6, old_k + 2)
-            target_cases = [f.case_id for f in failures if f.category in ("retrieval_miss", "prompt_defect")] or cat_cases
-            return Patch(
-                iteration=iteration,
-                dominant_category="retrieval_miss" if failure_counts.get("retrieval_miss", 0) > 0 else dominant_cat,
-                target_field="retrieval.top_k",
-                old_value=old_k,
-                new_value=new_k,
-                rationale=(
-                    f"Multi-document and tail-section queries missed needed chunks at top_k={old_k}. "
-                    f"Raised `retrieval.top_k` from {old_k} to {new_k} to capture cross-document context."
-                ),
-                addresses_case_ids=target_cases,
-            )
-
-        # 3. Wrong Refusal -> Calibrate `retrieval.min_retrieval_score` or `prompt_slots.refusal_rules`
-        if dominant_cat == "wrong_refusal" and "retrieval.min_retrieval_score" not in previously_patched_fields:
-            old_thresh = agent_def.retrieval.min_retrieval_score
-            new_thresh = round(max(0.10, old_thresh - 0.03), 3)
-            return Patch(
-                iteration=iteration,
-                dominant_category="wrong_refusal",
-                target_field="retrieval.min_retrieval_score",
-                old_value=old_thresh,
-                new_value=new_thresh,
-                rationale=(
-                    f"Borderline answerable queries were falsely refused at threshold {old_thresh}. "
-                    f"Lowered `retrieval.min_retrieval_score` to {new_thresh}."
-                ),
-                addresses_case_ids=cat_cases,
-            )
-
-        # 4. Hallucination -> Lower temperature or tighten citation rules
-        if dominant_cat == "hallucination" and "temperature" not in previously_patched_fields:
-            old_t = agent_def.temperature
-            new_t = 0.0
-            return Patch(
-                iteration=iteration,
-                dominant_category="hallucination",
-                target_field="temperature",
-                old_value=old_t,
-                new_value=new_t,
-                rationale="Set `temperature` to 0.0 to eliminate non-deterministic claim extrapolation.",
-                addresses_case_ids=cat_cases,
-            )
-
-        # 5. Query Rewrite enablement for remaining retrieval/edge failures
-        old_qr = agent_def.retrieval.enable_query_rewrite
-        return Patch(
-            iteration=iteration,
-            dominant_category=dominant_cat,
-            target_field="retrieval.enable_query_rewrite",
-            old_value=old_qr,
-            new_value=True,
-            rationale="Enabled `retrieval.enable_query_rewrite` to boost part-number and multi-clause recall.",
-            addresses_case_ids=[f.case_id for f in failures],
-        )
+    available_targets = [t for t in ALLOWED_PATCH_TARGETS.keys() if t not in previously_patched_fields]
+    if not available_targets:
+        return None
 
     prompt_tmpl = load_prompt_template("critic_optimizer.txt")
-    prompt = prompt_tmpl.format(
-        iteration=iteration,
-        agent_def_json=agent_def.model_dump_json(indent=2),
-        failures_json=json.dumps([f.model_dump() for f in failures], indent=2),
+    prompt = (
+        prompt_tmpl.format(
+            iteration=iteration,
+            agent_def_json=agent_def.model_dump_json(),
+            failures_json=json.dumps([f.model_dump() for f in failures]),
+        )
+        + f"\n\n### Allowed Unpatched Target Fields\n{json.dumps(available_targets)}\n"
+        + f"Dominant Failure Category: `{dominant_cat}` (counts: {json.dumps(failure_counts)})\n"
     )
 
-    patch = llm.generate(
-        schema=Patch,
-        prompt=prompt,
-        stage=f"critic_optimizer_iter_{iteration}",
-        fallback_fn=_build_surgical_patch,
-    )
-
-    # Validate that `patch.target_field` is a genuine valid dot-path on AgentDef
     try:
-        actual_old = get_nested_attr(agent_def, patch.target_field)
-        patch.old_value = actual_old
-        if patch.old_value == patch.new_value or patch.target_field in previously_patched_fields:
-            patch = _build_surgical_patch()
-    except AttributeError:
-        patch = _build_surgical_patch()
+        raw_patch = llm.generate(
+            schema=Patch,
+            prompt=prompt,
+            stage=f"critic_optimizer_iter_{iteration}",
+            fallback_fn=_fallback_patch,
+        )
+    except ValueError:
+        return None
 
-    return patch
+    validated = validate_and_coerce_patch_rules(raw_patch, agent_def, previously_patched_fields)
+    if validated is not None:
+        return validated
+
+    # If the LLM proposed an already-patched or out-of-bounds field, apply the rule check for the dominant category
+    try:
+        return _fallback_patch()
+    except ValueError:
+        return None
 
 
 def evaluate_agent_on_evalset(
@@ -204,12 +352,13 @@ def evaluate_agent_on_evalset(
 ) -> Tuple[List[JudgeResult], Dict[str, Any]]:
     """Run `GenericAgentRunner` on every case in `eval_set` and compute aggregate scorecard metrics."""
     runner = GenericAgentRunner(agent_def=agent_def, corpus=corpus, llm=llm)
-    results: List[JudgeResult] = []
-
-    for case in eval_set.cases:
-        agent_out = runner.run_turn(case.question)
-        j_res = score_case(case=case, output=agent_out, corpus=corpus, llm=llm)
-        results.append(j_res)
+    # Two-phase execution keeps the generator model warm for all agent turns first,
+    # then keeps the secondary judge model warm for all scoring calls (avoiding per-case model swaps).
+    outputs = [runner.run_turn(case.question) for case in eval_set.cases]
+    results: List[JudgeResult] = [
+        score_case(case=case, output=agent_out, corpus=corpus, llm=llm)
+        for case, agent_out in zip(eval_set.cases, outputs)
+    ]
 
     total = max(1, len(results))
     passed_all = sum(1 for r in results if r.passed)
@@ -266,23 +415,27 @@ def run_critic_optimizer_loop(
     - Iteration 0: Baseline evaluation of `initial_agent`.
     - Iterations 1..3:
         1. Critic classifies every failed train case into (`retrieval_miss`, `prompt_defect`, `hallucination`, `wrong_refusal`).
-        2. Optimizer proposes a single typed `Patch` on the dominant failure category.
+        2. Optimizer proposes a single typed `Patch` via the LLM, verified by deterministic rules.
         3. Apply patch -> re-evaluate on frozen `eval_set`.
         4. Regression Guard: if the patch lowers `overall_pass_rate` or breaks more previously passing cases than it fixes,
            auto-revert the patch and log the revert.
-        5. Early Stop & Budget Enforcement: stop if token/wall-clock budget expires or if an iteration yields 0 net improvement.
-    - Writes every iteration log to `run_dir / "iterations" / f"iter_{i}.json"`.
+        5. Early Stop & Budget Enforcement: stop if actual token or wall-clock budget expires or if an iteration yields 0 net improvement.
     """
     iter_dir = run_dir / "iterations"
     iter_dir.mkdir(parents=True, exist_ok=True)
+    for stale_file in iter_dir.glob("iter_*.json"):
+        try:
+            stale_file.unlink()
+        except Exception:
+            pass
 
     loop_start = time.perf_counter()
     current_agent = copy.deepcopy(initial_agent)
     records: List[IterationRecord] = []
     previously_patched_fields: List[str] = []
     early_stop_reason: Optional[str] = None
+    early_stopped: bool = False
 
-    # --- Iteration 0 (Baseline) ---
     base_results, base_metrics = evaluate_agent_on_evalset(current_agent, eval_set, corpus, llm)
     iter0_record = IterationRecord(
         iteration=0,
@@ -309,15 +462,24 @@ def run_critic_optimizer_loop(
     for it in range(1, max_iterations + 1):
         elapsed_sec = time.perf_counter() - loop_start
         if llm.telemetry.total_tokens >= max_tokens_budget:
-            early_stop_reason = f"Token budget reached ({llm.telemetry.total_tokens} >= {max_tokens_budget} tokens)."
+            early_stopped = True
+            early_stop_reason = (
+                f"EARLY STOP (Token Budget Enforced): Cumulative tokens ({llm.telemetry.total_tokens}) "
+                f"reached budget cap ({max_tokens_budget} tokens) before Iteration {it}."
+            )
             break
         if elapsed_sec >= max_wall_clock_seconds:
-            early_stop_reason = f"Wall-clock latency budget reached ({elapsed_sec:.1f}s >= {max_wall_clock_seconds:.1f}s)."
+            early_stopped = True
+            early_stop_reason = (
+                f"EARLY STOP (Wall-Clock Budget Enforced): Elapsed time ({elapsed_sec:.1f}s) "
+                f"reached budget cap ({max_wall_clock_seconds:.1f}s) before Iteration {it}."
+            )
             break
 
         train_failures, train_fail_counts = diagnose_iteration_failures(current_results, train_only=True)
         if not train_failures:
-            early_stop_reason = f"All train evaluation cases passed at Iteration {it - 1}."
+            early_stopped = True
+            early_stop_reason = f"EARLY STOP (Convergence): All train evaluation cases passed at Iteration {it - 1}."
             break
 
         patch = propose_targeted_patch(
@@ -329,12 +491,23 @@ def run_critic_optimizer_loop(
             previously_patched_fields=previously_patched_fields,
         )
         if patch is None:
-            early_stop_reason = f"No further surgical patches applicable at Iteration {it}."
+            early_stopped = True
+            early_stop_reason = f"EARLY STOP (No Valid Patch): No further surgical patches applicable at Iteration {it}."
             break
 
         previously_patched_fields.append(patch.target_field)
         candidate_agent = apply_typed_patch(current_agent, patch)
-        cand_results, cand_metrics = evaluate_agent_on_evalset(candidate_agent, eval_set, corpus, llm)
+
+        # If chunk_size or overlap changed, re-ingest the corpus with the updated chunking parameters
+        eval_corpus = corpus
+        if patch.target_field in ("retrieval.chunk_size", "retrieval.overlap"):
+            eval_corpus = ingest_folder(
+                folder_path=candidate_agent.docs_folder,
+                chunk_size=candidate_agent.retrieval.chunk_size,
+                overlap=candidate_agent.retrieval.overlap,
+            )
+
+        cand_results, cand_metrics = evaluate_agent_on_evalset(candidate_agent, eval_set, eval_corpus, llm)
 
         prev_passed_ids = {r.case_id for r in current_results if r.passed}
         new_passed_ids = {r.case_id for r in cand_results if r.passed}
@@ -344,7 +517,6 @@ def run_critic_optimizer_loop(
         score_before = current_metrics["overall_pass_rate"]
         score_after = cand_metrics["overall_pass_rate"]
 
-        # Regression Guard: auto-revert if overall pass rate dropped or if previously passing cases broke without net gain
         reverted = False
         revert_reason: Optional[str] = None
         if score_after < score_before or (len(broken_ids) > len(fixed_ids)):
@@ -354,7 +526,6 @@ def run_critic_optimizer_loop(
                 f"{score_before:.1%} to {score_after:.1%} (broke {broken_ids}, fixed {fixed_ids}). "
                 f"Auto-reverted `{patch.target_field}` back to `{patch.old_value}`."
             )
-            # Keep current_agent and current_results unchanged
         else:
             current_agent = candidate_agent
             current_results = cand_results
@@ -382,20 +553,26 @@ def run_critic_optimizer_loop(
         records.append(iter_rec)
         (iter_dir / f"iter_{it}.json").write_text(iter_rec.model_dump_json(indent=2), encoding="utf-8")
 
-        # Budget enforcement early-stop: if this iteration produced 0 improvement (or reverted), stop paying for more iterations
         if score_after <= score_before:
+            early_stopped = True
             early_stop_reason = (
-                f"Early stopping after Iteration {it}: patch on `{patch.target_field}` yielded no further pass-rate gain "
-                f"({score_before:.1%} -> {score_after:.1%}; iteration stopped paying for itself)."
+                f"EARLY STOP (Zero Marginal Gain): Iteration {it} patch on `{patch.target_field}` yielded no net "
+                f"pass-rate gain ({score_before:.1%} -> {score_after:.1%}; stopped to conserve token budget)."
             )
             break
 
+    total_elapsed_sec = round(time.perf_counter() - loop_start, 2)
     loop_summary = {
         "initial_pass_rate": records[0].overall_pass_rate,
         "final_pass_rate": records[-1].overall_pass_rate,
         "total_iterations_run": len(records) - 1,
-        "early_stop_reason": early_stop_reason or "Completed maximum configured iterations.",
+        "max_iterations_configured": max_iterations,
+        "early_stopped": early_stopped,
+        "early_stop_reason": early_stop_reason or f"Completed all {max_iterations} configured iterations.",
         "total_tokens_used": llm.telemetry.total_tokens,
+        "max_tokens_budget": max_tokens_budget,
         "total_latency_ms": round(llm.telemetry.total_latency_ms, 2),
+        "wall_clock_seconds": total_elapsed_sec,
+        "max_wall_clock_seconds": max_wall_clock_seconds,
     }
     return current_agent, records, loop_summary

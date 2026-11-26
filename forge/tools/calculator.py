@@ -4,7 +4,18 @@ from __future__ import annotations
 
 import ast
 import operator
-from typing import Any
+
+MAX_EXPONENT = 12
+MAX_BASE_FOR_POW = 1e6
+
+
+def _safe_pow(base: float, exp: float) -> float:
+    if abs(exp) > MAX_EXPONENT:
+        raise ValueError(f"Exponent {exp} exceeds maximum allowed magnitude ({MAX_EXPONENT}).")
+    if abs(base) > MAX_BASE_FOR_POW and abs(exp) > 2:
+        raise ValueError(f"Base {base} is too large for exponentiation.")
+    return float(operator.pow(base, exp))
+
 
 _ALLOWED_OPERATORS = {
     ast.Add: operator.add,
@@ -13,7 +24,7 @@ _ALLOWED_OPERATORS = {
     ast.Div: operator.truediv,
     ast.FloorDiv: operator.floordiv,
     ast.Mod: operator.mod,
-    ast.Pow: operator.pow,
+    ast.Pow: _safe_pow,
     ast.USub: operator.neg,
     ast.UAdd: operator.pos,
 }

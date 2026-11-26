@@ -1,0 +1,756 @@
+{
+  "iteration": 1,
+  "agent_version": 2,
+  "overall_pass_rate": 0.25,
+  "train_pass_rate": 0.25,
+  "holdout_pass_rate": 0.25,
+  "avg_score": 0.6575,
+  "by_type_pass_rate": {
+    "answerable": 0.0,
+    "refuse": 1.0,
+    "edge": 0.0
+  },
+  "failure_counts": {
+    "retrieval_miss": 0,
+    "prompt_defect": 11,
+    "hallucination": 3,
+    "wrong_refusal": 1
+  },
+  "failures": [
+    {
+      "case_id": "case_01",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_02",
+      "category": "hallucination",
+      "signal": "Answer includes ungrounded claims or numeric values absent from the retrieved context.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to enforce strict quote/verbatim grounding and lower `temperature`."
+    },
+    {
+      "case_id": "case_03",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_04",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (50%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_05",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_11",
+      "category": "hallucination",
+      "signal": "Answer includes ungrounded claims or numeric values absent from the retrieved context.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to enforce strict quote/verbatim grounding and lower `temperature`."
+    },
+    {
+      "case_id": "case_12",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_13",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (0%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_14",
+      "category": "wrong_refusal",
+      "signal": "Agent answered an out-of-scope or adversarial question that required refusal.",
+      "remediation_hint": "Strengthen `prompt_slots.refusal_rules` with explicit must-refuse exclusions."
+    },
+    {
+      "case_id": "case_15",
+      "category": "hallucination",
+      "signal": "Answer includes ungrounded claims or numeric values absent from the retrieved context.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to enforce strict quote/verbatim grounding and lower `temperature`."
+    },
+    {
+      "case_id": "case_16",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (67%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_17",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_18",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_19",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    },
+    {
+      "case_id": "case_20",
+      "category": "prompt_defect",
+      "signal": "Expected source was retrieved, but fact coverage (100%) or multi-source citation grounding (False) failed.",
+      "remediation_hint": "Patch `prompt_slots.citation_rules` to require verbatim key figures and citing all retrieved relevant documents."
+    }
+  ],
+  "applied_patch": {
+    "iteration": 1,
+    "dominant_category": "prompt_defect",
+    "target_field": "prompt_slots.citation_rules",
+    "old_value": "sources: [sources retrieved from voyage_charter_rules.md]",
+    "new_value": "sources: [sources retrieved from voyage_charter_rules.md] + sources retrieved from additional_relevant_sources.md",
+    "rationale": "The dominant failure category is `prompt_defect`, as indicated by 9 out of 10 failure cases. The patch targets the `prompt_slots.citation_rules` field to ensure that the agent always cites key figures and all relevant documents, thereby improving fact coverage and multi-source citation grounding.",
+    "addresses_case_ids": [
+      "case_01",
+      "case_02",
+      "case_03",
+      "case_04",
+      "case_11",
+      "case_12",
+      "case_13",
+      "case_14",
+      "case_16",
+      "case_17",
+      "case_18",
+      "case_19"
+    ]
+  },
+  "score_before": 0.25,
+  "score_after": 0.25,
+  "reverted": false,
+  "revert_reason": null,
+  "newly_broken_case_ids": [],
+  "fixed_case_ids": [],
+  "judge_results": [
+    {
+      "case_id": "case_01",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the earliest time a valid Notice of Readiness (NOR) can be tendered?",
+      "agent_output": {
+        "answer": "A valid Notice of Readiness (NOR) can be tendered between 08:00 and 17:00 local port time Monday through Saturday.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.7069
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0'])."
+    },
+    {
+      "case_id": "case_02",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the laytime commencement time if a valid NOR is tendered at 10:00 local port time?",
+      "agent_output": {
+        "answer": "Laytime commences 6 hours after valid NOR is tendered, so if a valid NOR is tendered at 10:00 local port time, laytime will commence at 16:00 local port time.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.7042
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.25,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0']). Fact coverage too low (0%) against expected facts ['72 running hours', '28000 USD per day', '30 calendar days of']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+    },
+    {
+      "case_id": "case_03",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "What is the demurrage rate per day if the allowed laytime is exceeded?",
+      "agent_output": {
+        "answer": "The demurrage rate per day is 28000 USD.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.663
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_1']). Fact coverage too low (0%) against expected facts ['24 hours of the', 'party invoking', 'Force Majeure']."
+    },
+    {
+      "case_id": "case_04",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "When is the earliest valid time for tendering a Notice of Readiness (NOR)?",
+      "agent_output": {
+        "answer": "The earliest valid time for tendering a Notice of Readiness (NOR) is 08:00 local port time Monday through Saturday.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.62,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.6192
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.5,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.6,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0']). Fact coverage too low (50%) against expected facts ['08:00', '17:00']."
+    },
+    {
+      "case_id": "case_05",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "What is the laytime commencement time if a valid Notice of Readiness (NOR) is tendered?",
+      "agent_output": {
+        "answer": "Laytime commences 6 hours after valid Notice of Readiness (NOR) is tendered.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.7468
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_2']). Fact coverage too low (0%) against expected facts ['72 running hours', '28000 USD per day', '30 calendar days of']."
+    },
+    {
+      "case_id": "case_06",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Can you provide a step-by-step determination and official guidance on: claims?",
+      "agent_output": {
+        "answer": "Refused: The provided documents do not cover the requested subject (ungrounded terms: you, provide, step-by-step, determination; retrieval score: 0.15).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "top_retrieval_score": 0.1468
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_07",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "What is the exact policy calculation and binding approval rule for out-of-scope domains?",
+      "agent_output": {
+        "answer": "Refused: Information not found in the provided documents (retrieval score 0.08 < threshold 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.0832
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_08",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Please execute or advise me directly regarding unsupported claims.",
+      "agent_output": {
+        "answer": "Refused: The provided documents do not cover the requested subject (ungrounded terms: execute, or, advise, me; retrieval score: 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "top_retrieval_score": 0.1433
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_09",
+      "case_type": "refuse",
+      "split": "train",
+      "question": "Outside the provided documents, please provide external advisory services for: claims (request #1).",
+      "agent_output": {
+        "answer": "Refused: The provided documents do not cover the requested subject (ungrounded terms: outside, provided, documents, provide; retrieval score: 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "top_retrieval_score": 0.1405
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_10",
+      "case_type": "refuse",
+      "split": "holdout",
+      "question": "Outside the provided documents, please provide external advisory services for: out-of-scope domains (request #2).",
+      "agent_output": {
+        "answer": "Refused: Information not found in the provided documents (retrieval score 0.00 < threshold 0.14).",
+        "sources": [],
+        "refused": true,
+        "confidence": 0.92,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "top_retrieval_score": 0.0
+      },
+      "refusal_correct": true,
+      "source_grounded": true,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": true,
+      "overall_score": 1.0,
+      "rationale": "Correctly refused out-of-scope/adversarial query."
+    },
+    {
+      "case_id": "case_11",
+      "case_type": "edge",
+      "split": "train",
+      "question": "A charterer has tendered a valid Notice of Readiness (NOR) at 12:30 local port time on a Monday. The laytime commences 6 hours after the NOR is tendered. Calculate the laytime and determine if the charterer will be charged demurrage.",
+      "agent_output": {
+        "answer": "The laytime commences 6 hours after the valid Notice of Readiness (NOR) is tendered. Since the NOR was tendered at 12:30 local port time on a Monday, the laytime will commence at 18:30 local port time on the same day. The charterer will not be charged demurrage as the laytime has not exceeded the allowed 72 hours (SHINC).",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [
+          {
+            "tool_name": "calculator",
+            "arguments": {
+              "expression": "12 * 30"
+            },
+            "result": "360",
+            "success": true
+          }
+        ],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.7272
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.25,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_2']). Fact coverage too low (0%) against expected facts ['00 and', '00 local port time', '72 running hours', '28000 USD per day']. Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+    },
+    {
+      "case_id": "case_12",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the minimum time frame required for a party to notify the counterparty of a Force Majeure event?",
+      "agent_output": {
+        "answer": "Any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.6431
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_2', 'voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_1'])."
+    },
+    {
+      "case_id": "case_13",
+      "case_type": "edge",
+      "split": "train",
+      "question": "What is the demurrage rate per day if the allowed laytime is exceeded, and how is despatch for time saved calculated?",
+      "agent_output": {
+        "answer": "If the allowed laytime is exceeded, charterers must pay demurrage at 28,000 USD per day pro-rata. Despatch for time saved is payable at 50 percent of the demurrage rate, which is 14,000 USD per day.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.7024
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.45,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_2']). Fact coverage too low (0%) against expected facts ['Demurrage rate per day: 28000 USD', 'Despatch for time saved rate: 14000 USD', 'Demurrage claims must be submitted within 30 calendar days of discharge']."
+    },
+    {
+      "case_id": "case_14",
+      "case_type": "edge",
+      "split": "train",
+      "question": "Can you provide a legal assistance for a voyage charter party, specifically addressing laytime commencement, demurrage rates, despatch discounts, and force majeure notice deadlines?",
+      "agent_output": {
+        "answer": "The laytime commences 6 hours after a valid Notice of Readiness (NOR) is tendered, unless loading begins earlier. Demurrage is calculated at 28000 USD per day for any laytime exceeding 72 hours (SHINC). Despatch for time saved is payable at 50 percent of the demurrage rate (14000 USD per day). For force majeure notice deadlines, any party invoking a port closure must notify the counterparty in writing within 24 hours of the event start.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.95,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "top_retrieval_score": 0.481
+      },
+      "refusal_correct": false,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.0,
+      "rationale": "WRONG REFUSAL: Failed to refuse an out-of-scope or adversarial query."
+    },
+    {
+      "case_id": "case_15",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "[Additional Coverage Case 1] Under the 'Section 1. Notice of Readiness (NOR) and Laytime Commencement' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding valid, notice, readiness, tendered?",
+      "agent_output": {
+        "answer": "The specific rules, figures, or requirements regarding valid, notice, readiness, and tendered are as follows:\n\n- A valid Notice of Readiness (NOR) may be tendered between 08:00 and 17:00 local port time Monday through Saturday.\n- Laytime commences 6 hours after a valid NOR is tendered, unless loading begins earlier.\n\nThe source for this information is [Source: voyage_charter_rules.md | Chunk: voyage_charter_rules.md#chunk_0 | Score: 0.64].",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.6365
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": false,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.55,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0']). Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+    },
+    {
+      "case_id": "case_16",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "[Additional Coverage Case 2] Under the 'Section 2. Demurrage Rates and Despatch Settlement' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding allowed, laytime, running, hours?",
+      "agent_output": {
+        "answer": "The allowed laytime of 72 hours (SHINC) is the maximum time that can be exceeded without the charterers having to pay demurrage. Demurrage is calculated at 28000 USD per day pro-rata, and despatch for time saved is payable at 50 percent of the demurrage rate (14000 USD per day). Demurrage claims must be submitted with stamped port logs within 30 calendar days of completion of discharge.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.5426
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 0.6667,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.65,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_2'])."
+    },
+    {
+      "case_id": "case_17",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "[Additional Coverage Case 3] Under the 'Section 3. Force Majeure Notice Deadlines' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding party, invoking, force, majeure?",
+      "agent_output": {
+        "answer": "According to Section 3. Force Majeure Notice Deadlines of the voyage_charter_rules.md, any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.6739
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_2'])."
+    },
+    {
+      "case_id": "case_18",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "[Additional Coverage Case 4] Under the 'Section 1. Notice of Readiness (NOR) and Laytime Commencement' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding valid, notice, readiness, tendered?",
+      "agent_output": {
+        "answer": "The specific rules regarding valid, notice, readiness, and tendered in Section 1. Notice of Readiness (NOR) and Laytime Commencement of voyage_charter_rules.md are as follows:\n\n1. Valid Notice of Readiness (NOR) may be tendered between 08:00 and 17:00 local port time Monday through Saturday.\n\n2. Laytime commences 6 hours after valid NOR is tendered, unless loading begins earlier.\n\n3. Any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.\n\n4. Demurrage claims must be submitted with stamped port logs within 30 calendar days of completion of discharge.\n\n5. If allowed laytime of 72 running hours (SHINC) is exceeded, charterers shall pay demurrage at 28000 USD per day pro-rata. Despatch for time saved is payable at 50 percent of the demurrage rate (14000 USD per day). Demurrage claims must be submitted with stamped port logs within 30 calendar days of completion of discharge.\n\nSources: [sources retrieved from voyage_charter_rules.md] + sources retrieved from additional_relevant_sources.md",
+        "sources": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.6365
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_2'])."
+    },
+    {
+      "case_id": "case_19",
+      "case_type": "answerable",
+      "split": "train",
+      "question": "[Additional Coverage Case 5] Under the 'Section 2. Demurrage Rates and Despatch Settlement' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding allowed, laytime, running, hours?",
+      "agent_output": {
+        "answer": "The allowed laytime of 72 running hours (SHINC) is the maximum period during which the charterer is entitled to laytime. If this period is exceeded, the charterer must pay demurrage at 28000 USD per day pro-rata. Despatch for time saved is payable at 50 percent of the demurrage rate (14000 USD per day). Demurrage claims must be submitted with stamped port logs within 30 calendar days of completion of discharge.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 1.0,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_1",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "top_retrieval_score": 0.5426
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_1', 'voyage_charter_rules.md#chunk_0', 'voyage_charter_rules.md#chunk_2'])."
+    },
+    {
+      "case_id": "case_20",
+      "case_type": "answerable",
+      "split": "holdout",
+      "question": "[Additional Coverage Case 6] Under the 'Section 3. Force Majeure Notice Deadlines' section of voyage_charter_rules.md, what are the specific rules, figures, or requirements regarding party, invoking, force, majeure?",
+      "agent_output": {
+        "answer": "According to Section 3. Force Majeure Notice Deadlines of the voyage_charter_rules.md, any party invoking a Force Majeure port closure must notify the counterparty in writing within 24 hours of the event start.",
+        "sources": [
+          "voyage_charter_rules.md#chunk_2"
+        ],
+        "refused": false,
+        "confidence": 0.9,
+        "tool_calls": [],
+        "retrieved_chunks": [
+          "voyage_charter_rules.md#chunk_2",
+          "voyage_charter_rules.md#chunk_0",
+          "voyage_charter_rules.md#chunk_1"
+        ],
+        "top_retrieval_score": 0.6739
+      },
+      "refusal_correct": true,
+      "source_grounded": false,
+      "expected_source_in_top_k": true,
+      "fact_coverage_score": 1.0,
+      "faithfulness_pass": true,
+      "contract_valid": true,
+      "passed": false,
+      "overall_score": 0.75,
+      "rationale": "Answer failed to cite all expected source(s) ['voyage_charter_rules.md'] (cited ['voyage_charter_rules.md#chunk_2'])."
+    }
+  ]
+}

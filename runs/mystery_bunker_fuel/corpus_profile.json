@@ -1,21 +1,21 @@
 {
   "folder_path": "demo_data/mystery_bunker_fuel/docs",
-  "folder_hash": "a04428957cf06c4e",
+  "folder_hash": "4813c03d497b5ae2",
   "total_docs": 2,
   "total_chunks": 5,
-  "total_chars": 1022,
-  "avg_doc_chars": 511.0,
+  "total_chars": 1065,
+  "avg_doc_chars": 532.5,
   "has_csv_tables": true,
   "table_heavy_ratio": 0.5,
   "all_topics": [
-    "sulfur",
-    "marpol",
+    "1. MARPOL Annex VI Sulfur Limits",
     "exceed",
     "percent",
     "drip",
-    "annex",
-    "limits",
     "fuel",
+    "vlsfo",
+    "mass-by-mass",
+    "content",
     "port code",
     "port name",
     "fuel grade",
@@ -29,22 +29,24 @@
     {
       "doc_name": "bunker_quality_protocol.txt",
       "doc_type": "txt",
-      "title": "Bunker Quality Protocol",
-      "summary": "Document covering sulfur, marpol, exceed, percent. Preview: Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10...",
+      "title": "Section 1. MARPOL Annex VI Sulfur Limits",
+      "summary": "Document covering 1. MARPOL Annex VI Sulfur Limits, exceed, percent, drip. Preview: Section 1. MARPOL Annex VI Sulfur Limits Very Low Sulfur Fuel Oil (VLSFO) must not exceed 0.50 percent mass-by-mass sulfur content globally. Inside Emission Control Areas (ECA), Marine Gas Oil (LSMGO) must not exceed 0.10...",
       "top_topics": [
-        "sulfur",
-        "marpol",
+        "1. MARPOL Annex VI Sulfur Limits",
         "exceed",
         "percent",
         "drip",
-        "annex",
-        "limits",
-        "fuel"
+        "fuel",
+        "vlsfo",
+        "mass-by-mass",
+        "content"
       ],
-      "headings": [],
+      "headings": [
+        "Section 1. MARPOL Annex VI Sulfur Limits"
+      ],
       "csv_columns": [],
       "chunk_count": 1,
-      "total_chars": 450,
+      "total_chars": 493,
       "is_table_heavy": false
     },
     {

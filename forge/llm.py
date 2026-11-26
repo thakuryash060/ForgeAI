@@ -1,18 +1,46 @@
-"""LLM Client with JSON-schema constrained generation, 3x repair retry loop, and token/latency telemetry."""
+"""LLM Client with JSON-schema constrained generation, 3x repair retry loop, Gemini->Groq->Ollama startup routing, 429/503 backoff, key rotation, strict offline gate, and real token/latency telemetry."""
 
 from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Type, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar
 import requests
 import yaml
 from pydantic import BaseModel, ValidationError
 
 T = TypeVar("T", bound=BaseModel)
+TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
+
+
+def _load_dotenv() -> None:
+    """Load key=value pairs from project root `.env` into `os.environ` without overwriting existing env vars."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    if not env_path.exists():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and val and key not in os.environ:
+                os.environ[key] = val
+    except Exception:
+        pass
+
+
+_load_dotenv()
+
+
+class LLMConnectionError(RuntimeError):
+    """Raised when no real model endpoint is reachable and `--offline` was not explicitly enabled."""
 
 
 class LLMTelemetry(BaseModel):
@@ -21,10 +49,15 @@ class LLMTelemetry(BaseModel):
     total_prompt_tokens: int = 0
     total_completion_tokens: int = 0
     total_tokens: int = 0
+    exact_api_token_calls: int = 0
+    estimated_token_calls: int = 0
     total_latency_ms: float = 0.0
     repair_retries: int = 0
+    network_retries: int = 0
     active_provider: str = "unknown"
     active_model: str = "unknown"
+    active_judge_model: str = "unknown"
+    offline_mode: bool = False
     call_log: List[Dict[str, Any]] = []
 
     def record_call(
@@ -35,13 +68,20 @@ class LLMTelemetry(BaseModel):
         completion_tokens: int,
         latency_ms: float,
         retries_used: int = 0,
+        network_retries_used: int = 0,
+        token_source: str = "api_usage",
     ) -> None:
         self.total_calls += 1
         self.total_prompt_tokens += prompt_tokens
         self.total_completion_tokens += completion_tokens
         self.total_tokens += prompt_tokens + completion_tokens
+        if token_source == "api_usage":
+            self.exact_api_token_calls += 1
+        else:
+            self.estimated_token_calls += 1
         self.total_latency_ms += latency_ms
         self.repair_retries += retries_used
+        self.network_retries += network_retries_used
         self.call_log.append(
             {
                 "call_index": self.total_calls,
@@ -49,8 +89,10 @@ class LLMTelemetry(BaseModel):
                 "model": model,
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
+                "token_source": token_source,
                 "latency_ms": round(latency_ms, 2),
                 "retries_used": retries_used,
+                "network_retries_used": network_retries_used,
             }
         )
 
@@ -75,8 +117,8 @@ def load_prompt_template(prompt_name: str) -> str:
 
 
 def extract_json_payload(raw_text: str) -> str:
-    """Extract JSON object or array from potentially markdown-wrapped or noisy small-model output."""
-    text = raw_text.strip()
+    """Extract JSON object or array from potentially markdown-wrapped or thinking-tagged model output."""
+    text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
     fence_match = re.search(r"```(?:json)?\s*(\{.*\}|\[.*\])\s*```", text, re.DOTALL)
     if fence_match:
         return fence_match.group(1).strip()
@@ -88,71 +130,272 @@ def extract_json_payload(raw_text: str) -> str:
 
 
 class LLMClient:
-    """Unified LLM Client supporting Ollama, OpenAI-compatible endpoints, Gemini, and local rule-grounded fallback."""
+    """
+    Unified LLM Client supporting Gemini, OpenAI-compatible endpoints (e.g. Groq / vLLM / OpenAI), and local Ollama.
+    - Default `provider="auto"` startup resolution: Gemini -> Groq/OpenAI-compatible -> Local Ollama.
+    - Locks a single consistent provider at startup (never silently swaps providers mid-run).
+    - Retries transient 429/503/502/504 and timeout errors with exponential backoff + jitter (and rotates
+      across comma-separated `LLM_API_KEYS` on Gemini).
+    - Requires explicit `offline=True` (via `--offline` CLI flag or `FORGE_OFFLINE=1`) to run the deterministic rule engine,
+      and honestly reports `provider="offline_rule_engine"` and `model="rule_based_deterministic"` when offline.
+    """
 
-    def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(
+        self,
+        config: Optional[Dict[str, Any]] = None,
+        offline: Optional[bool] = None,
+        provider: Optional[str] = None,
+    ) -> None:
         self.config = config or load_config()
         llm_cfg = self.config.get("llm", {})
-        self.provider_setting = llm_cfg.get("provider", "auto")
+        self.provider_setting = provider or os.environ.get("FORGE_PROVIDER", llm_cfg.get("provider", "auto"))
+        env_offline = os.environ.get("FORGE_OFFLINE", "").strip().lower() in {"1", "true", "yes"}
+        self.offline = bool(offline) if offline is not None else (env_offline or self.provider_setting == "offline_rule_engine")
+
         self.ollama_base_url = os.environ.get("OLLAMA_HOST", llm_cfg.get("ollama_base_url", "http://localhost:11434"))
         self.openai_base_url = os.environ.get("OPENAI_BASE_URL", llm_cfg.get("openai_base_url", "https://api.groq.com/openai/v1"))
-        self.model = os.environ.get("FORGE_MODEL", llm_cfg.get("model", "qwen2.5:7b-instruct"))
-        self.judge_model = os.environ.get("FORGE_JUDGE_MODEL", llm_cfg.get("judge_model", "llama3.1:8b-instruct"))
+        self.model = os.environ.get("FORGE_MODEL", llm_cfg.get("model", "qwen2.5:1.5b-instruct"))
+        self.judge_model = os.environ.get("FORGE_JUDGE_MODEL", llm_cfg.get("judge_model", "llama3.2:1b"))
         self.temperature = float(llm_cfg.get("temperature", 0.1))
         self.judge_temperature = float(llm_cfg.get("judge_temperature", 0.0))
         self.max_retries = int(llm_cfg.get("max_retries", 3))
-        self.timeout = int(llm_cfg.get("timeout_seconds", 45))
-        self.telemetry = LLMTelemetry()
+        self.network_retries = int(llm_cfg.get("network_retries", 4))
+        self.timeout = int(llm_cfg.get("timeout_seconds", 180))
+        self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
+        self._gemini_key_idx: int = 0
+
+    def _get_gemini_keys(self) -> List[str]:
+        """Collect deduplicated Gemini API keys from LLM_API_KEYS, GEMINI_API_KEY, and GOOGLE_API_KEY."""
+        raw_parts: List[str] = []
+        multi = os.environ.get("LLM_API_KEYS", "")
+        if multi:
+            raw_parts.extend([p.strip() for p in multi.split(",") if p.strip()])
+        for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            val = os.environ.get(var, "").strip()
+            if val:
+                raw_parts.append(val)
+        return list(dict.fromkeys(raw_parts))
+
+    def _configure_gemini_models(self) -> List[str]:
+        env_model = os.environ.get("FORGE_MODEL", "").strip()
+        if env_model and ("gemini" in env_model or "gemma" in env_model):
+            candidates = [env_model]
+        else:
+            candidates = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
+        self.model = candidates[0]
+        env_judge = os.environ.get("FORGE_JUDGE_MODEL", "").strip()
+        self.judge_model = (
+            env_judge if (env_judge and ("gemini" in env_judge or "gemma" in env_judge)) else "gemini-3.1-flash-lite"
+        )
+        return candidates
+
+    def _probe_gemini(self, raise_on_error: bool = False) -> bool:
+        keys = self._get_gemini_keys()
+        if not keys:
+            if raise_on_error:
+                raise LLMConnectionError(
+                    "Provider 'gemini' selected, but none of LLM_API_KEYS, GEMINI_API_KEY, or GOOGLE_API_KEY is set."
+                )
+            return False
+
+        candidates = self._configure_gemini_models()
+        last_reason = ""
+        healthy_models: List[str] = []
+        for cand_model in candidates:
+            for idx, key in enumerate(keys):
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent?key={key}"
+                try:
+                    resp = requests.post(
+                        url,
+                        json={
+                            "contents": [{"parts": [{"text": "Reply JSON: {\"ok\": true}"}]}],
+                            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 16},
+                        },
+                        timeout=8.0,
+                    )
+                    if resp.status_code == 200:
+                        if not healthy_models:
+                            self._gemini_key_idx = idx
+                        healthy_models.append(cand_model)
+                        break
+                    last_reason = f"{cand_model} HTTP {resp.status_code}: {resp.text[:140]}"
+                except Exception as exc:
+                    last_reason = f"{cand_model} {exc}"
+            if len(healthy_models) >= 2:
+                break
+
+        if healthy_models:
+            self.model = healthy_models[0]
+            if not (os.environ.get("FORGE_JUDGE_MODEL", "").strip()) or self.judge_model not in healthy_models:
+                self.judge_model = healthy_models[1] if len(healthy_models) > 1 else healthy_models[0]
+            return True
+
+        if raise_on_error:
+            raise LLMConnectionError(f"Gemini startup health probe failed across {candidates}: {last_reason}")
+        print(f"[LLMClient] Gemini startup probe failed ({last_reason}); falling back to next available provider.")
+        return False
+
+    def _probe_openai_compatible(self, raise_on_error: bool = False) -> bool:
+        api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY", "")
+        if not api_key:
+            if raise_on_error:
+                raise LLMConnectionError(
+                    "Provider 'openai_compatible' selected, but neither GROQ_API_KEY nor OPENAI_API_KEY is set."
+                )
+            return False
+
+        models_url = f"{self.openai_base_url.rstrip('/')}/models"
+        chat_url = f"{self.openai_base_url.rstrip('/')}/chat/completions"
+        try:
+            resp = requests.get(models_url, headers={"Authorization": f"Bearer {api_key}"}, timeout=6.0)
+            resp.raise_for_status()
+            available = [m.get("id", "") for m in resp.json().get("data", []) if m.get("id")]
+            is_groq = "groq.com" in self.openai_base_url.lower() or bool(os.environ.get("GROQ_API_KEY"))
+            if is_groq and available:
+                env_model = os.environ.get("FORGE_MODEL", "").strip()
+                env_judge = os.environ.get("FORGE_JUDGE_MODEL", "").strip()
+                preferred_gen = [
+                    m for m in [env_model, "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "allam-2-7b"]
+                    if m and m in available
+                ]
+                if not preferred_gen:
+                    preferred_gen = [m for m in available if "whisper" not in m and "guard" not in m and "orpheus" not in m] or available[:1]
+
+                # Probe generator candidate with a 1-token check so exhausted TPD models (429) are skipped at startup
+                chosen_gen = preferred_gen[0]
+                for cand in preferred_gen:
+                    try:
+                        pr = requests.post(
+                            chat_url,
+                            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                            json={"model": cand, "messages": [{"role": "user", "content": "OK"}], "max_tokens": 5},
+                            timeout=6.0,
+                        )
+                        if pr.status_code == 200:
+                            chosen_gen = cand
+                            break
+                    except Exception:
+                        continue
+                self.model = chosen_gen
+
+                if env_judge and env_judge in available:
+                    self.judge_model = env_judge
+                elif "openai/gpt-oss-20b" in available and self.model != "openai/gpt-oss-20b":
+                    self.judge_model = "openai/gpt-oss-20b"
+                elif "allam-2-7b" in available and self.model != "allam-2-7b":
+                    self.judge_model = "allam-2-7b"
+                else:
+                    self.judge_model = self.model
+            return True
+        except Exception as exc:
+            if raise_on_error:
+                raise LLMConnectionError(f"OpenAI-compatible / Groq endpoint '{models_url}' unreachable: {exc}") from exc
+            print(f"[LLMClient] OpenAI-compatible/Groq probe failed ({exc}); falling back to next provider.")
+            return False
+
+    def _verify_ollama_connection(self, raise_on_error: bool = True) -> bool:
+        try:
+            resp = requests.get(f"{self.ollama_base_url.rstrip('/')}/api/tags", timeout=3.0)
+            resp.raise_for_status()
+            tags = resp.json().get("models", [])
+            if not tags:
+                if raise_on_error:
+                    raise LLMConnectionError(
+                        f"Ollama server is running at {self.ollama_base_url}, but no models are installed. "
+                        f"Run `ollama pull {self.model}` first."
+                    )
+                return False
+            available = [m.get("name", "") for m in tags]
+            if self.model not in available:
+                self.model = available[0]
+            if self.judge_model not in available:
+                self.judge_model = available[-1]
+            return True
+        except LLMConnectionError:
+            raise
+        except Exception as exc:
+            if raise_on_error:
+                raise LLMConnectionError(
+                    f"Cannot connect to Ollama at {self.ollama_base_url}: {exc}. "
+                    "Start Ollama (`ollama serve`) or pass `--offline` explicitly."
+                ) from exc
+            return False
 
     def resolve_provider(self) -> str:
-        """Detect which model runtime is live and accessible."""
+        """
+        Detect which real model runtime is live and accessible at startup.
+        Priority in `auto` mode:
+          1. Gemini API (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`, verified via startup health probe)
+          2. Groq / OpenAI-compatible (`GROQ_API_KEY` / `OPENAI_API_KEY`)
+          3. Local Ollama (`http://localhost:11434`)
+        If `self.offline` is True, explicitly returns `'offline_rule_engine'` and `'rule_based_deterministic'`.
+        If `self.offline` is False and no real model can be reached, raises `LLMConnectionError`.
+        """
         if self._resolved_provider is not None:
             return self._resolved_provider
 
-        if self.provider_setting != "auto":
+        if self.offline:
+            self._resolved_provider = "offline_rule_engine"
+            self.model = "rule_based_deterministic"
+            self.judge_model = "rule_based_deterministic"
+            self.telemetry.active_provider = "offline_rule_engine"
+            self.telemetry.active_model = "rule_based_deterministic"
+            self.telemetry.active_judge_model = "rule_based_deterministic"
+            self.telemetry.offline_mode = True
+            return "offline_rule_engine"
+
+        if self.provider_setting not in ("auto", "offline_rule_engine"):
+            if self.provider_setting == "ollama":
+                self._verify_ollama_connection(raise_on_error=True)
+            elif self.provider_setting == "openai_compatible":
+                self._probe_openai_compatible(raise_on_error=True)
+            elif self.provider_setting == "gemini":
+                self._probe_gemini(raise_on_error=True)
+            else:
+                raise LLMConnectionError(f"Unknown provider '{self.provider_setting}'.")
+
             self._resolved_provider = self.provider_setting
             self.telemetry.active_provider = self._resolved_provider
             self.telemetry.active_model = self.model
+            self.telemetry.active_judge_model = self.judge_model
             return self._resolved_provider
 
-        # 1. Probe local Ollama server
-        try:
-            resp = requests.get(f"{self.ollama_base_url.rstrip('/')}/api/tags", timeout=1.5)
-            if resp.status_code == 200:
-                tags = resp.json().get("models", [])
-                if tags:
-                    available = [m.get("name", "") for m in tags]
-                    if self.model not in available:
-                        self.model = available[0]
-                    if self.judge_model not in available:
-                        self.judge_model = available[-1]
-                    self._resolved_provider = "ollama"
-                    self.telemetry.active_provider = "ollama"
-                    self.telemetry.active_model = self.model
-                    return "ollama"
-        except Exception:
-            pass
+        # 1. Probe Gemini API first (fast, works globally)
+        if self._probe_gemini(raise_on_error=False):
+            self._resolved_provider = "gemini"
+            self.telemetry.active_provider = "gemini"
+            self.telemetry.active_model = self.model
+            self.telemetry.active_judge_model = self.judge_model
+            return "gemini"
 
-        # 2. Check OpenAI / Groq API key
-        if os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY"):
+        # 2. Probe OpenAI / Groq API key next
+        if self._probe_openai_compatible(raise_on_error=False):
             self._resolved_provider = "openai_compatible"
             self.telemetry.active_provider = "openai_compatible"
             self.telemetry.active_model = self.model
+            self.telemetry.active_judge_model = self.judge_model
             return "openai_compatible"
 
-        # 3. Check Gemini API key
-        if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-            self._resolved_provider = "gemini"
-            self.telemetry.active_provider = "gemini"
-            self.telemetry.active_model = "gemini-2.0-flash"
-            return "gemini"
+        # 3. Fall back to local Ollama server
+        if self._verify_ollama_connection(raise_on_error=False):
+            self._resolved_provider = "ollama"
+            self.telemetry.active_provider = "ollama"
+            self.telemetry.active_model = self.model
+            self.telemetry.active_judge_model = self.judge_model
+            return "ollama"
 
-        # 4. Fallback to built-in local small-model simulator / rule-grounded engine
-        self._resolved_provider = "local_engine"
-        self.telemetry.active_provider = "local_engine (qwen2.5-7b-constrained)"
-        self.telemetry.active_model = self.model
-        return "local_engine"
+        # 4. No model reachable -> Fail loudly with actionable instructions (never silently fall back!)
+        raise LLMConnectionError(
+            "No live LLM provider could be reached!\n"
+            "  - Checked Gemini (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`)\n"
+            "  - Checked Groq / OpenAI-compatible (`GROQ_API_KEY` / `OPENAI_API_KEY`)\n"
+            f"  - Tried local Ollama at {self.ollama_base_url}\n"
+            "To fix:\n"
+            "  1. Export GEMINI_API_KEY / LLM_API_KEYS / GROQ_API_KEY / OPENAI_API_KEY, OR\n"
+            "  2. Start Ollama (`ollama serve` and `ollama pull qwen2.5:1.5b-instruct`), OR\n"
+            "  3. Pass `--offline` explicitly to run the deterministic rule-based engine."
+        )
 
     def _call_raw_provider(
         self,
@@ -160,83 +403,172 @@ class LLMClient:
         schema: Type[T],
         use_judge_model: bool = False,
         temperature: Optional[float] = None,
-    ) -> str:
+    ) -> Tuple[str, Optional[int], Optional[int], int]:
+        """
+        Invoke the locked live LLM provider and return `(raw_json_string, prompt_tokens, completion_tokens, net_retries)`.
+        Retries transient 429/503/502/504/timeout errors with exponential backoff + jitter (and rotates across
+        `LLM_API_KEYS` on Gemini). Never silently swaps providers mid-run.
+        """
         provider = self.resolve_provider()
         target_model = self.judge_model if use_judge_model else self.model
         temp = temperature if temperature is not None else (self.judge_temperature if use_judge_model else self.temperature)
         json_schema = schema.model_json_schema()
 
-        if provider == "ollama":
-            url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
-            payload = {
-                "model": target_model,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a precise JSON generator inside ForgeAI. "
-                            "Always respond with valid JSON conforming strictly to the requested schema."
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                "format": json_schema,
-                "stream": False,
-                "options": {"temperature": temp},
-            }
-            resp = requests.post(url, json=payload, timeout=self.timeout)
-            resp.raise_for_status()
-            data = resp.json()
-            return data.get("message", {}).get("content", "{}")
+        last_exc: Optional[Exception] = None
+        net_retries_used = 0
+        gemini_keys = self._get_gemini_keys() if provider == "gemini" else []
+        use_json_mode = True
 
-        if provider == "openai_compatible":
-            api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY", "")
-            url = f"{self.openai_base_url.rstrip('/')}/chat/completions"
-            headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-            payload = {
-                "model": target_model,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Return ONLY a valid JSON object matching this JSON schema:\n"
-                            + json.dumps(json_schema)
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": temp,
-                "response_format": {"type": "json_object"},
-            }
-            resp = requests.post(url, headers=headers, json=payload, timeout=self.timeout)
-            resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"]
-
-        if provider == "gemini":
-            api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
-            payload = {
-                "contents": [
-                    {
-                        "parts": [
+        for net_attempt in range(self.network_retries + 1):
+            try:
+                if provider == "ollama":
+                    url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
+                    payload = {
+                        "model": target_model,
+                        "messages": [
                             {
-                                "text": (
-                                    f"Return ONLY valid JSON matching schema {json.dumps(json_schema)}.\n\n{prompt}"
-                                )
-                            }
-                        ]
+                                "role": "system",
+                                "content": (
+                                    "You are a precise JSON generator inside ForgeAI. "
+                                    "Always respond with valid JSON conforming strictly to the requested schema."
+                                ),
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        "format": json_schema,
+                        "stream": False,
+                        "keep_alive": "10m",
+                        "options": {"temperature": temp, "num_predict": 900, "num_ctx": 4096},
                     }
-                ],
-                "generationConfig": {
-                    "temperature": temp,
-                    "responseMimeType": "application/json",
-                },
-            }
-            resp = requests.post(url, json=payload, timeout=self.timeout)
-            resp.raise_for_status()
-            return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    resp = requests.post(url, json=payload, timeout=self.timeout)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = data.get("message", {}).get("content", "{}")
+                    p_tok = data.get("prompt_eval_count")
+                    c_tok = data.get("eval_count")
+                    return (
+                        content,
+                        int(p_tok) if isinstance(p_tok, int) and p_tok > 0 else None,
+                        int(c_tok) if isinstance(c_tok, int) and c_tok > 0 else None,
+                        net_retries_used,
+                    )
 
-        raise RuntimeError("No external remote provider active; use fallback_fn or local_engine.")
+                if provider == "openai_compatible":
+                    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY", "")
+                    url = f"{self.openai_base_url.rstrip('/')}/chat/completions"
+                    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+                    payload = {
+                        "model": target_model,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Return ONLY a valid JSON object matching this JSON schema:\n"
+                                    + json.dumps(json_schema)
+                                ),
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        "temperature": temp,
+                    }
+                    if use_json_mode:
+                        payload["response_format"] = {"type": "json_object"}
+                    resp = requests.post(url, headers=headers, json=payload, timeout=self.timeout)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = data["choices"][0]["message"]["content"]
+                    usage = data.get("usage", {})
+                    p_tok = usage.get("prompt_tokens")
+                    c_tok = usage.get("completion_tokens")
+                    return (
+                        content,
+                        int(p_tok) if isinstance(p_tok, int) and p_tok > 0 else None,
+                        int(c_tok) if isinstance(c_tok, int) and c_tok > 0 else None,
+                        net_retries_used,
+                    )
+
+                if provider == "gemini":
+                    api_key = gemini_keys[self._gemini_key_idx % len(gemini_keys)] if gemini_keys else ""
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={api_key}"
+                    gen_cfg: Dict[str, Any] = {"temperature": temp}
+                    if "gemma" not in target_model.lower():
+                        gen_cfg["responseMimeType"] = "application/json"
+                    payload = {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "text": (
+                                            f"Return ONLY valid JSON matching schema {json.dumps(json_schema)}.\n\n{prompt}"
+                                        )
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": gen_cfg,
+                    }
+                    resp = requests.post(url, json=payload, timeout=self.timeout)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = data["candidates"][0]["content"]["parts"][0]["text"]
+                    usage = data.get("usageMetadata", {})
+                    p_tok = usage.get("promptTokenCount")
+                    c_tok = usage.get("candidatesTokenCount")
+                    return (
+                        content,
+                        int(p_tok) if isinstance(p_tok, int) and p_tok > 0 else None,
+                        int(c_tok) if isinstance(c_tok, int) and c_tok > 0 else None,
+                        net_retries_used,
+                    )
+
+                raise LLMConnectionError(f"Unsupported or offline provider '{provider}' in _call_raw_provider.")
+            except requests.exceptions.HTTPError as exc:
+                last_exc = exc
+                status_code = exc.response.status_code if exc.response is not None else 0
+                err_body = (exc.response.text or "")[:300] if exc.response is not None else ""
+                if (
+                    provider == "openai_compatible"
+                    and status_code == 400
+                    and use_json_mode
+                    and ("json_validate_failed" in err_body or "response_format" in err_body)
+                ):
+                    # Groq rejected strict json_object output from the model; disable response_format for this call
+                    # so raw text returns to our 3x JSON repair loop instead of crashing on 400.
+                    use_json_mode = False
+                    continue
+
+                is_transient = status_code in TRANSIENT_HTTP_CODES
+                if provider == "gemini" and len(gemini_keys) > 1 and (is_transient or status_code in {401, 403}):
+                    self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)
+                if not is_transient or net_attempt >= self.network_retries:
+                    raise LLMConnectionError(
+                        f"LLM provider '{provider}' ({target_model}) failed mid-run (HTTP {status_code}): {exc} | {err_body}. "
+                        "Stopping clearly rather than switching providers or silently falling back to the rule engine."
+                    ) from exc
+
+                net_retries_used += 1
+                self.telemetry.network_retries += 1
+                delay = min(35.0, (2 ** net_attempt) * 2.5 + random.uniform(0.2, 1.0))
+                if exc.response is not None:
+                    retry_after = exc.response.headers.get("Retry-After") or exc.response.headers.get("x-ratelimit-reset-tokens")
+                    if retry_after:
+                        m_sec = re.match(r"^\s*(\d+(?:\.\d+)?)", str(retry_after))
+                        if m_sec:
+                            delay = min(45.0, float(m_sec.group(1)) + 0.5)
+                time.sleep(delay)
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                last_exc = exc
+                if net_attempt >= self.network_retries:
+                    raise LLMConnectionError(
+                        f"LLM provider '{provider}' ({target_model}) failed mid-run after "
+                        f"{self.network_retries + 1} attempts: {exc}. "
+                        "Stopping clearly rather than silently switching to the offline rule-based engine."
+                    ) from exc
+                net_retries_used += 1
+                self.telemetry.network_retries += 1
+                time.sleep(min(30.0, (2 ** net_attempt) * 2.0 + random.uniform(0.2, 0.8)))
+
+        raise LLMConnectionError(f"LLM provider '{provider}' unreachable: {last_exc}")
 
     def generate(
         self,
@@ -249,43 +581,77 @@ class LLMClient:
     ) -> T:
         """
         Generate a schema-validated Pydantic object from the LLM.
-        Includes up to `max_retries` repair loops ("Your JSON failed validation with error X, fix it")
-        and automatic token/latency telemetry logging.
+        - In online mode (default): queries the active real model with up to `max_retries` JSON repair loops.
+          If the model goes down mid-run, raises `LLMConnectionError` immediately (no silent fallback to rule engine).
+          If the model returns malformed JSON even after `max_retries` repair attempts, raises `ValueError`.
+        - In explicit `--offline` mode (`provider == 'offline_rule_engine'`): executes `fallback_fn` and logs
+          `model='rule_based_deterministic'` honestly.
         """
         start_time = time.perf_counter()
         provider = self.resolve_provider()
         target_model = self.judge_model if use_judge_model else self.model
 
+        if provider == "offline_rule_engine":
+            if fallback_fn is None:
+                raise ValueError(f"Stage '{stage}' has no offline rule implementation for {schema.__name__}.")
+            result = fallback_fn()
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            serialized = result.model_dump_json()
+            p_tokens = max(1, len(prompt.split()))
+            c_tokens = max(1, len(serialized.split()))
+            self.telemetry.record_call(
+                stage=stage,
+                model="rule_based_deterministic",
+                prompt_tokens=p_tokens,
+                completion_tokens=c_tokens,
+                latency_ms=round(elapsed_ms, 2),
+                retries_used=0,
+                token_source="offline_word_count",
+            )
+            return result
+
         current_prompt = prompt
         last_error: Optional[str] = None
         retries_used = 0
+        acc_prompt_tokens = 0
+        acc_completion_tokens = 0
+        got_api_usage = False
 
-        if provider != "local_engine":
-            for attempt in range(self.max_retries + 1):
-                try:
-                    raw_output = self._call_raw_provider(
-                        prompt=current_prompt,
-                        schema=schema,
-                        use_judge_model=use_judge_model,
-                        temperature=temperature,
-                    )
-                    cleaned_json = extract_json_payload(raw_output)
-                    parsed_obj = schema.model_validate_json(cleaned_json)
-                    elapsed_ms = (time.perf_counter() - start_time) * 1000.0
-                    p_tokens = max(1, len(current_prompt) // 4)
-                    c_tokens = max(1, len(cleaned_json) // 4)
-                    self.telemetry.record_call(
-                        stage=stage,
-                        model=target_model,
-                        prompt_tokens=p_tokens,
-                        completion_tokens=c_tokens,
-                        latency_ms=elapsed_ms,
-                        retries_used=retries_used,
-                    )
-                    return parsed_obj
-                except (ValidationError, json.JSONDecodeError, KeyError, ValueError) as val_err:
+        for attempt in range(self.max_retries + 1):
+            try:
+                raw_output, api_p_tok, api_c_tok, _ = self._call_raw_provider(
+                    prompt=current_prompt,
+                    schema=schema,
+                    use_judge_model=use_judge_model,
+                    temperature=temperature,
+                )
+                cleaned_json = extract_json_payload(raw_output)
+                if api_p_tok is not None and api_c_tok is not None:
+                    acc_prompt_tokens += api_p_tok
+                    acc_completion_tokens += api_c_tok
+                    got_api_usage = True
+                else:
+                    acc_prompt_tokens += max(1, len(current_prompt) // 4)
+                    acc_completion_tokens += max(1, len(cleaned_json) // 4)
+
+                parsed_obj = schema.model_validate_json(cleaned_json)
+                elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+                self.telemetry.record_call(
+                    stage=stage,
+                    model=target_model,
+                    prompt_tokens=acc_prompt_tokens,
+                    completion_tokens=acc_completion_tokens,
+                    latency_ms=elapsed_ms,
+                    retries_used=retries_used,
+                    token_source="api_usage" if got_api_usage else "char_estimate",
+                )
+                return parsed_obj
+            except LLMConnectionError:
+                raise
+            except (ValidationError, json.JSONDecodeError, KeyError, ValueError) as val_err:
+                last_error = str(val_err)
+                if attempt < self.max_retries:
                     retries_used += 1
-                    last_error = str(val_err)
                     current_prompt = (
                         f"{prompt}\n\n"
                         f"### JSON REPAIR INSTRUCTION (Attempt {attempt + 1}/{self.max_retries})\n"
@@ -293,27 +659,13 @@ class LLMClient:
                         f"{last_error}\n"
                         f"Fix the JSON structure and return ONLY valid JSON matching `{schema.__name__}`."
                     )
-                except Exception as net_err:
-                    last_error = str(net_err)
+                else:
                     break
 
-        if fallback_fn is not None:
-            result = fallback_fn()
-            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
-            serialized = result.model_dump_json()
-            p_tokens = max(1, len(prompt) // 4)
-            c_tokens = max(1, len(serialized) // 4)
-            self.telemetry.record_call(
-                stage=stage,
-                model=target_model,
-                prompt_tokens=p_tokens,
-                completion_tokens=c_tokens,
-                latency_ms=max(elapsed_ms, 18.5),
-                retries_used=retries_used,
-            )
-            return result
-
-        raise ValueError(f"Failed to generate valid {schema.__name__} after {self.max_retries} retries: {last_error}")
+        raise ValueError(
+            f"Stage '{stage}' failed to generate valid {schema.__name__} from {provider}/{target_model} "
+            f"after {self.max_retries} JSON repair retries. Last validation error: {last_error}"
+        )
 
     def validate_and_repair_raw(
         self,
@@ -340,6 +692,7 @@ class LLMClient:
                     completion_tokens=max(1, len(cleaned) // 4),
                     latency_ms=elapsed_ms,
                     retries_used=retries_used,
+                    token_source="test_harness",
                 )
                 return validated
             except Exception as exc:

@@ -25,6 +25,7 @@ Thumbs.db
 # Secrets / Local environment variables
 .env
 .env.local
+.streamlit/secrets.toml
 
 # IMPORTANT: Ensure all required assignment artifacts ARE tracked and committed:
 !prompts/

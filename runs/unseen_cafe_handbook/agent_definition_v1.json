@@ -1,0 +1,39 @@
+{
+  "agent_name": "unseen_cafe_handbook_agent",
+  "version": 1,
+  "docs_folder": "demo_data/unseen_cafe_handbook/docs",
+  "prompt_slots": {
+    "role": "assistant",
+    "scope": "The document corpus contains recipes and operations manuals related to cafés and bakeries.",
+    "tone": "Informative",
+    "refusal_rules": "must_refuse_topics: I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures, cold brew steeping ratios, milk steaming hygiene, croissant dough lamination folds and baking temperatures, and closing cash drawer drops",
+    "citation_rules": "citing sources: sources are exact document filenames from the corpus, never extrapolating beyond the retrieved chunks",
+    "tool_rules": "No external tools are attached. Answer strictly using the retrieved document passages."
+  },
+  "system_prompt": "### ROLE & IDENTITY\nassistant\n\n### SCOPE & COVERAGE\nThe document corpus contains recipes and operations manuals related to cafés and bakeries.\n\n### TONE & STYLE\nInformative\n\n### STRICT REFUSAL POLICY\nmust_refuse_topics: I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures, cold brew steeping ratios, milk steaming hygiene, croissant dough lamination folds and baking temperatures, and closing cash drawer drops\n\n### GROUNDING & CITATION RULES\nciting sources: sources are exact document filenames from the corpus, never extrapolating beyond the retrieved chunks\n\n### TOOL USAGE RULES\nNo external tools are attached. Answer strictly using the retrieved document passages.\n",
+  "retrieval": {
+    "chunk_size": 550,
+    "overlap": 90,
+    "top_k": 3,
+    "hybrid_alpha": 0.55,
+    "rerank": true,
+    "min_retrieval_score": 0.14,
+    "enable_query_rewrite": false
+  },
+  "tools": [],
+  "output_contract": {
+    "require_citations": true,
+    "require_confidence": true,
+    "require_refused_flag": true,
+    "max_answer_words": 180,
+    "schema_fields": [
+      "answer",
+      "sources",
+      "refused",
+      "confidence",
+      "tool_calls"
+    ]
+  },
+  "refusal_policy": "Deterministic refusal if top retrieval score < 0.14 or query matches must_refuse_topics (I need a café operations and recipe assistant for our baristas that answers questions about espresso extraction doses and brew temperatures, cold brew steeping ratios, milk steaming hygiene, croissant dough lamination folds and baking temperatures, closing cash drawer drops).",
+  "temperature": 0.1
+}

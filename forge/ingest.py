@@ -1,4 +1,4 @@
-"""Phase 1: Structure-aware document ingestion (PDF, CSV, TXT, MD), hybrid BM25 + dense vector index, and corpus profiling."""
+"""Phase 1: Structure-aware document ingestion (PDF, CSV, TXT, MD), heading-less document topic inference, hybrid BM25 + dense vector index, and corpus profiling."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def tokenize(text: str) -> List[str]:
 def compute_folder_hash(folder_path: Path, chunk_size: int = 600, overlap: int = 100) -> str:
     """Compute a deterministic hash over all supported files and chunking params in a folder."""
     hasher = hashlib.sha256()
-    hasher.update(f"cs={chunk_size}:ov={overlap}".encode("utf-8"))
+    hasher.update(f"cs={chunk_size}:ov={overlap}:v2".encode("utf-8"))
     if not folder_path.exists():
         return hasher.hexdigest()[:16]
 
@@ -53,6 +53,36 @@ def compute_folder_hash(folder_path: Path, chunk_size: int = 600, overlap: int =
         except Exception:
             continue
     return hasher.hexdigest()[:16]
+
+
+def infer_chunk_heading(text_window: str, doc_name: str, chunk_idx: int) -> str:
+    """
+    Derive a meaningful section label for chunks from documents without explicit headings,
+    preventing every chunk from collapsing into 'Overview'.
+    """
+    cleaned = " ".join(text_window.strip().split())
+    if not cleaned:
+        base = doc_name.rsplit(".", 1)[0].replace("_", " ").title()
+        return f"{base} (Segment {chunk_idx + 1})"
+
+    # Check if the opening line is a short title/label or colon-terminated lead-in
+    first_line = text_window.strip().splitlines()[0].strip(" -•*#")
+    if 4 <= len(first_line) <= 68 and not first_line.endswith("."):
+        return first_line
+    if ":" in first_line:
+        prefix = first_line.split(":", 1)[0].strip()
+        if 4 <= len(prefix) <= 55 and len(prefix.split()) <= 8:
+            return prefix
+
+    # Otherwise extract top salient domain terms from the chunk text
+    toks = [t for t in tokenize(cleaned) if len(t) >= 4 and not t.isdigit()]
+    if toks:
+        counts = Counter(toks)
+        salient = [w.replace("-", " ").title() for w, _ in counts.most_common(3)]
+        return f"{' / '.join(salient)} (Part {chunk_idx + 1})"
+
+    base = doc_name.rsplit(".", 1)[0].replace("_", " ").title()
+    return f"{base} (Part {chunk_idx + 1})"
 
 
 def parse_pdf_file(file_path: Path) -> Tuple[str, List[str]]:
@@ -94,8 +124,10 @@ def parse_text_or_md_file(file_path: Path) -> Tuple[str, List[str]]:
         stripped = line.strip()
         if stripped.startswith("#"):
             headings.append(stripped.lstrip("#").strip())
-        elif re.match(r"^(?:Section|Article|\d+\.)\s+[A-Z]", stripped) and len(stripped) < 80:
+        elif re.match(r"^(?:Section|Article|Chapter|\d+\.)\s+[A-Z]", stripped) and len(stripped) < 80:
             headings.append(stripped)
+        elif stripped.isupper() and 4 <= len(stripped) <= 70 and len(stripped.split()) <= 9:
+            headings.append(stripped.title())
     return content, list(dict.fromkeys(headings))[:15]
 
 
@@ -107,8 +139,10 @@ def structure_aware_chunk_text(
     overlap: int = 100,
 ) -> List[DocumentChunk]:
     """
-    Split text on structural section headings first, then into bounded chunks with overlap.
-    Preserves section heading provenance inside every chunk.
+    Split text on structural section headings first, or on paragraph boundaries if the document
+    has no headings, then into bounded chunks with overlap.
+    Synthesizes descriptive per-chunk topic labels when explicit headings are absent so chunks
+    never collapse into generic 'Overview' labels.
     """
     if not text.strip():
         return []
@@ -117,8 +151,8 @@ def structure_aware_chunk_text(
         r"(?m)^(?:#{1,4}\s+.+|(?:Section|Article|Chapter|\d+\.)\s+[A-Z][^\n]{2,80}|[A-Z][A-Z0-9\s\-/&]{4,70})$"
     )
     lines = text.splitlines()
-    sections: List[Tuple[str, str]] = []
-    current_heading = "Overview"
+    sections: List[Tuple[Optional[str], str]] = []
+    current_heading: Optional[str] = None
     current_buffer: List[str] = []
 
     for line in lines:
@@ -138,19 +172,40 @@ def structure_aware_chunk_text(
         if sec_text:
             sections.append((current_heading, sec_text))
 
+    # If the entire document had zero explicit headings, split cleanly on double-newline paragraph blocks
+    # and group paragraphs up to chunk_size so each logical topic block gets its own inferred heading.
+    if len(sections) == 1 and sections[0][0] is None:
+        raw_paras = [p.strip() for p in re.split(r"\n\s*\n+", sections[0][1]) if p.strip()]
+        if len(raw_paras) > 1:
+            grouped_sections: List[Tuple[Optional[str], str]] = []
+            buf: List[str] = []
+            buf_len = 0
+            for p in raw_paras:
+                if buf and (buf_len + len(p) + 2 > chunk_size):
+                    grouped_sections.append((None, "\n\n".join(buf)))
+                    buf = [p]
+                    buf_len = len(p)
+                else:
+                    buf.append(p)
+                    buf_len += len(p) + 2
+            if buf:
+                grouped_sections.append((None, "\n\n".join(buf)))
+            sections = grouped_sections
+
     chunks: List[DocumentChunk] = []
     chunk_idx = 0
     step = max(80, chunk_size - overlap)
 
-    for heading, sec_body in sections:
-        full_sec = f"[{heading}]\n{sec_body}" if heading != "Overview" else sec_body
-        if len(full_sec) <= chunk_size:
+    for explicit_heading, sec_body in sections:
+        if len(sec_body) <= chunk_size:
+            effective_heading = explicit_heading or infer_chunk_heading(sec_body, doc_name, chunk_idx)
+            full_sec = f"[{effective_heading}]\n{sec_body}"
             chunks.append(
                 DocumentChunk(
                     chunk_id=f"{doc_name}#chunk_{chunk_idx}",
                     doc_name=doc_name,
                     doc_type=doc_type,  # type: ignore[arg-type]
-                    section_heading=heading,
+                    section_heading=effective_heading,
                     text=full_sec,
                     char_count=len(full_sec),
                 )
@@ -158,22 +213,28 @@ def structure_aware_chunk_text(
             chunk_idx += 1
         else:
             start = 0
+            sub_idx = 0
             while start < len(sec_body):
                 window = sec_body[start : start + chunk_size].strip()
                 if not window:
                     break
-                prefixed = f"[{heading}]\n{window}"
+                if explicit_heading:
+                    effective_heading = explicit_heading if sub_idx == 0 else f"{explicit_heading} (cont. {sub_idx + 1})"
+                else:
+                    effective_heading = infer_chunk_heading(window, doc_name, chunk_idx)
+                prefixed = f"[{effective_heading}]\n{window}"
                 chunks.append(
                     DocumentChunk(
                         chunk_id=f"{doc_name}#chunk_{chunk_idx}",
                         doc_name=doc_name,
                         doc_type=doc_type,  # type: ignore[arg-type]
-                        section_heading=heading,
+                        section_heading=effective_heading,
                         text=prefixed,
                         char_count=len(prefixed),
                     )
                 )
                 chunk_idx += 1
+                sub_idx += 1
                 if start + chunk_size >= len(sec_body):
                     break
                 start += step
@@ -202,7 +263,6 @@ def chunk_csv_file(file_path: Path, group_rows: int = 3) -> Tuple[List[DocumentC
         row_text = f"Table {doc_name} Row {int(idx) + 1} -> " + " | ".join(kv_pairs)
         row_strings.append((int(idx), row_text))
 
-    # Index both individual row chunks (for exact part-number lookup) and small grouped chunks
     for c_idx, (r_idx, r_text) in enumerate(row_strings):
         chunks.append(
             DocumentChunk(
@@ -267,7 +327,6 @@ class HybridRetriever:
         for token, freq in self.doc_freqs.items():
             self.idf[token] = math.log(1.0 + (n_docs - freq + 0.5) / (freq + 0.5))
 
-        # Build dense vector space using combined word (1,2)-grams
         if self.chunks:
             self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
             try:
@@ -302,8 +361,9 @@ class HybridRetriever:
 
         max_s = float(np.max(scores)) if len(scores) > 0 else 0.0
         if max_s > 0:
-            # Normalize to [0, 1] with saturation scaling so low-relevance queries don't artificially hit 1.0
-            scores = scores / (max_s + 2.2)
+            # Absolute + relative saturation scaling so a single incidental word match stays low (< 0.14)
+            # while strong multi-term domain matches scale cleanly toward [0.3, 1.0].
+            scores = scores / (max_s + 3.5)
         return scores
 
     def _vector_scores(self, query: str) -> np.ndarray:
@@ -334,7 +394,6 @@ class HybridRetriever:
 
         effective_query = query
         if enable_query_rewrite:
-            # Expand part-number patterns and domain synonyms
             codes = re.findall(r"\b[A-Za-z]{2,4}[-_]?\d{2,6}\b", query)
             if codes:
                 effective_query = query + " " + " ".join(codes * 2)
@@ -346,11 +405,13 @@ class HybridRetriever:
         combined = (1.0 - hybrid_alpha) * bm25 + hybrid_alpha * vec
 
         if rerank and q_tokens:
-            for idx, chunk in enumerate(self.chunks):
-                c_lower = chunk.text.lower()
-                # Exact code / number match boost
-                exact_matches = sum(1 for tok in set(q_tokens) if tok in c_lower)
-                overlap_ratio = exact_matches / max(1, len(set(q_tokens)))
+            unique_q = set(q_tokens)
+            for idx, chunk_tokens in enumerate(self.tokenized_corpus):
+                c_token_set = set(chunk_tokens)
+                # Use exact token membership rather than substring `tok in c_lower`
+                # so short words like "us" never match inside "unused" or "status"!
+                exact_matches = len(unique_q & c_token_set)
+                overlap_ratio = exact_matches / max(1, len(unique_q))
                 combined[idx] = min(1.0, combined[idx] * 0.8 + overlap_ratio * 0.25)
 
         ranked_indices = np.argsort(combined)[::-1][:top_k]
@@ -380,7 +441,9 @@ def ingest_folder(
 ) -> IngestedCorpus:
     """
     Parse all supported documents (.pdf, .csv, .txt, .md) in `folder_path`,
-    chunk with structure awareness, build the document profile, and cache the index by folder hash.
+    chunk with structure awareness (and automatic heading inference for heading-less docs),
+    build the document profile, and cache the index by folder hash.
+    Skips corrupt/unparseable PDFs or empty files gracefully with a warning.
     """
     raw_path = Path(folder_path)
     if not raw_path.exists():
@@ -447,6 +510,8 @@ def ingest_folder(
             doc_chunks = structure_aware_chunk_text(
                 raw_text, doc_name=doc_name, doc_type="pdf", chunk_size=chunk_size, overlap=overlap
             )
+            if not headings:
+                headings = list(dict.fromkeys(c.section_heading for c in doc_chunks))[:10]
             topics = extract_top_topics(raw_text, headings, [])
             first_lines = " ".join(raw_text.strip().split()[:35])
             summary = f"PDF document covering {', '.join(topics[:4])}. Preview: {first_lines}..."
@@ -463,6 +528,8 @@ def ingest_folder(
                 chunk_size=chunk_size,
                 overlap=overlap,
             )
+            if not headings:
+                headings = list(dict.fromkeys(c.section_heading for c in doc_chunks))[:10]
             topics = extract_top_topics(raw_text, headings, [])
             first_lines = " ".join(raw_text.strip().split()[:35])
             summary = f"Document covering {', '.join(topics[:4])}. Preview: {first_lines}..."
