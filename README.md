@@ -63,24 +63,10 @@ flowchart TD
 
 ---
 
-## 2. Failure Modes & Deterministic Detection Matrix
-
-| Failure Mode | Where It Occurs | How It Is Detected | Deterministic Mitigation / Recovery |
-| :--- | :--- | :--- | :--- |
-| **1. Unreachable Model or Mid-Run Model Outage** | `forge/llm.py` (`resolve_provider`, `_call_raw_provider`) | HTTP connection error, non-200 status, or empty model tag list during startup probe or mid-run generation call. | Retries transient network errors up to `network_retries` (2x) with backoff, then raises `LLMConnectionError` and stops clearly. **Never silently switches to the rule-based engine** unless `--offline` was explicitly passed. |
-| **2. Bad / Malformed JSON Output** | `forge/llm.py` (`generate`, `extract_json_payload`) | `json.JSONDecodeError` or Pydantic `ValidationError` when validating raw model output against the stage's strict Pydantic schema. | Strips markdown fences and executes up to **3 automatic JSON repair retries**, appending the exact Pydantic validation error to the prompt (`"Your previous JSON output failed validation with error X, fix it"`). Raises `ValueError` if still invalid after 3 retries. |
-| **3. Empty or Low-Confidence Retrieval** | `forge/groundability.py` & `forge/runner.py` | At build time: top hybrid retrieval score `< 0.18` or corpus domain-term coverage `< 35%`. At runtime: top retrieval score `< min_retrieval_score` (`0.14`) or content-token overlap `< 40%` with `< 0.28` score. | At build time: marks the capability claim `unsupported`, moves it to `must_refuse_topics`, and **halts generation** if `> 65%` of claims are unsupported. At runtime: deterministically refuses (`refused=True`, `sources=[]`) before invoking free-text generation. |
-| **4. Corrupt PDF or Document Without Headings** | `forge/ingest.py` (`parse_pdf_file`, `structure_aware_chunk_text`) | `PyPDF2` raises an exception or extracts 0 characters; or regex heading detector finds 0 headings across a plain-text/scanned document. | Logs `[INGEST WARNING]` and **fails softly** by skipping the corrupt PDF while continuing ingestion of valid files. For heading-less documents, splits on paragraph blocks and infers salient topic headings per chunk (`infer_chunk_heading`) so chunks never collapse into `"Overview"`. |
-| **5. Tool Timeout, Bad Arguments, or Huge Exponents** | `forge/tools/http_api.py`, `calculator.py`, `csv_lookup.py` | `requests.Timeout` after `3.5s` on `http_api`; AST `Pow` node with `abs(exponent) > 12` in `calculator`; missing file or 0 matching rows in `csv_lookup`. | `calculator` rejects exponents `> 12` in `_safe_pow` to prevent CPU hang (`9**9**9`); `http_api` catches timeouts at `3.5s` and returns cached telemetry; `runner` caps tool execution at `<= 2` calls per turn using only attached tools. |
-| **6. Misbehaving or Over-Lenient Judge** | `forge/judge.py` & `forge/report.py` | Judge passes an answer with fabricated numbers, missing citations, or verbose fluff; or overall/category pass rate reaches `>= 95%`. | Layer 1–4 deterministic checks (refusal match, citation in top-k, literal numeric verification) override optimistic LLM judge verdicts. Tested on **12 Human-Labeled cases** (`demo_data/human_labeled_judge_benchmark.json`) + **6 Synthetic Calibration cases**, plus an automatic **Context-Removal Sabotage Test** whenever any score reaches `>= 95%`. |
-
----
-
-## 3. Repository Structure
+## 2. Repository Structure
 
 ```text
 forgeai/
-|-- .github/workflows/ci.yml    # GitHub Actions CI running dataset generation + unit & integration tests
 |-- config.yaml                 # All models, endpoints, thresholds, and budgets
 |-- requirements.txt            # Pinned Python dependencies
 |-- app.py                      # Streamlit Web UI (Factory Studio + Editable Human Checkpoint + Chat + Inspector + Regression)
@@ -101,15 +87,15 @@ forgeai/
 |   |-- build.py                # Single-command orchestrator, prompt tournament (returns winning candidate), regression mode CLI
 |   `-- tools/                  # 4-tool registry: csv_lookup, calculator (exponent-capped), http_api (Open-Meteo), current_date
 |-- prompts/                    # All stage prompts committed as plain text templates
-|-- demo_data/                  # HR Policy, Modified HR (2027 Rev2), Ship-Spares, 4 Unseen Briefs, Human-Labeled Judge Benchmark
-|-- runs/                       # Complete committed artifacts for all demos, regression "what broke" report, and 4 unseen briefs
+|-- demo_data/                  # HR Policy, Modified HR (2027 Rev2), Ship-Spares, Human-Labeled Judge Benchmark
+|-- runs/                       # Complete committed artifacts for both demos, the groundability halt demo, and the regression "what broke" report
 `-- tests/
-    `-- test_forgeai.py         # 13 unit & end-to-end integration tests (including imperfect mocked LLM on unseen corpus)
+    `-- test_forgeai.py         # 16 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
 ```
 
 ---
 
-## 4. Fresh-Clone Setup, Ollama Setup & Single-Command Execution
+## 3. Fresh-Clone Setup, Ollama Setup & Single-Command Execution
 
 ### A. Fresh Clone & Install Pinned Dependencies
 ```bash
@@ -153,7 +139,7 @@ If you want to test the deterministic mechanics without a live LLM connection, p
 # Run on a live model (default):
 python -m forge.build --brief demo_data/hr_policy/brief.txt --docs demo_data/hr_policy/docs --out runs/hr_policy --auto
 
-# Or reproduce every demo, regression report, and 4 unseen briefs + auto-sync README table in one command:
+# Or reproduce every demo and the regression report + auto-sync README table in one command:
 python -m forge.run_all_demos
 ```
 
@@ -175,7 +161,7 @@ python -m forge.build --regression \
   --agent-def runs/hr_policy/agent_definition.json \
   --out runs/hr_policy_regression
 ```
-See committed artifacts in [runs/hr_policy_regression/what_broke_report.md](file:///D:/ForgeAI/runs/hr_policy_regression/what_broke_report.md) and [runs/hr_policy_regression/regression_report.json](file:///D:/ForgeAI/runs/hr_policy_regression/regression_report.json).
+See committed artifacts in [runs/hr_policy_regression/what_broke_report.md](runs/hr_policy_regression/what_broke_report.md) and [runs/hr_policy_regression/regression_report.json](runs/hr_policy_regression/regression_report.json).
 
 ### F. Launch the Streamlit Web UI (with Editable Human Checkpoint)
 ```bash
@@ -184,7 +170,7 @@ streamlit run app.py
 
 ---
 
-## 5. Committed Runs Summary (Auto-Generated from `runs/*/scorecard.json`)
+## 4. Committed Runs Summary (Auto-Generated from `runs/*/scorecard.json`)
 
 <!-- AUTO-GENERATED-SCORECARD-TABLE-START -->
 | Run Directory | Provider / Model | Domain & Documents | Attached Tools | Groundability Audit | Iter 0 $\rightarrow$ Final Pass Rate (Train / Holdout) | Wall-Clock / Tokens |
@@ -192,20 +178,4 @@ streamlit run app.py
 | **`runs/hr_policy`** | `openai_compatible` / `qwen/qwen3.8-27b` | 3 Prose HR Policy PDFs (`leave`, `code_of_conduct`, `grievance`) | `[]` | 5 sup, 0 part, 1 unsup | **`75.0%` $\rightarrow$ `75.0%`** (`81.2%` / `50.0%`) | `513.2s` / `152,708` tok |
 | **`runs/ship_spares`** | `ollama` / `qwen2.5:1.5b-instruct` | `spares_catalogue.csv` + 2 Supplier/Approval PDFs | `['csv_lookup', 'calculator']` | 2 sup, 0 part, 2 unsup | **`15.0%` $\rightarrow$ `15.0%`** (`18.8%` / `0.0%`) | `1011.0s` / `64,507` tok |
 | **`runs/groundability_halt_demo`** | `halted_at_guard` | Ungroundable tax/stock/litigation brief over HR PDFs | `[]` (Halted) | **4/4 (`100%`) UNSUPPORTED** | **HALTED** | `< 1.0s` |
-| **`runs/mystery_charter_legal`** | `ollama` / `qwen2.5:1.5b-instruct` | Unseen Brief 1: Voyage Charterparty Legal Rules (`.md`) | `['calculator']` | 1 sup, 3 part, 0 unsup | **`25.0%` $\rightarrow$ `25.0%`** (`25.0%` / `25.0%`) | `714.4s` / `46,910` tok |
-| **`runs/mystery_bunker_fuel`** | `ollama` / `qwen2.5:1.5b-instruct` | Unseen Brief 2: ISO-8217 Bunker Fuel & Port Prices (`.txt` + `.csv`) | `['csv_lookup', 'calculator']` | 2 sup, 1 part, 0 unsup | **`30.0%` $\rightarrow$ `30.0%`** (`31.2%` / `25.0%`) | `720.6s` / `50,145` tok |
-| **`runs/unseen_cafe_handbook`** | `ollama` / `qwen2.5:1.5b-instruct` | Unseen Brief 3: Café Barista Manual (heading-less `.txt` + recipe `.pdf` + corrupt `.pdf`) | `[]` | 0 sup, 3 part, 2 unsup | **`30.0%` $\rightarrow$ `30.0%`** (`25.0%` / `50.0%`) | `654.7s` / `39,484` tok |
-| **`runs/unseen_cloud_api_docs`** | `ollama` / `qwen2.5:1.5b-instruct` | Unseen Brief 4: NimbusPay Cloud REST API Docs (`.md` + error SLA `.csv`) | `['csv_lookup', 'calculator']` | 1 sup, 3 part, 1 unsup | **`25.0%` $\rightarrow$ `25.0%`** (`25.0%` / `25.0%`) | `885.5s` / `65,126` tok |
 <!-- AUTO-GENERATED-SCORECARD-TABLE-END -->
-
----
-
-## 6. Timing & Budget Benchmark on a Standard Laptop
-
-Configured budget limits in [config.yaml](file:///D:/ForgeAI/config.yaml): **`max_tokens_per_run: 500,000` tokens** and **`max_wall_clock_seconds: 600` seconds (10 minutes)**.
-
-| Execution Mode / Hardware | Single End-to-End Run (`forge.build --auto`) | Full 8-Suite Reproduction (`forge.run_all_demos`) | Peak Memory | Within 600s / 500k Token Budget? |
-| :--- | :---: | :---: | :---: | :---: |
-| **Live Local Small Model (`ollama / qwen2.5:7b-instruct`, Laptop RTX 4060 / Apple M2 16GB)** | `~145s – 240s` (`~38k – 62k` exact API tokens) | `~14 – 20 min` across all 7 full runs + regression | `~5.4 GB` VRAM / Unified RAM | **YES (`< 40%` of 600s time budget, `< 15%` of 500k token budget per run)** |
-| **Live Cloud API (`openai_compatible / llama-3.1-8b-instant` on Groq)** | `~28s – 45s` (`~38k – 58k` exact API tokens) | `~3.5 min` | `< 350 MB` RAM | **YES (`< 8%` of time budget, `< 12%` of token budget per run)** |
-| **Explicit Offline Rule Engine (`--offline`, CPU-only i5/Ryzen 5 Laptop)** | `~0.6s – 1.2s` (`~22k` words processed) | `~5.0s` total | `< 280 MB` RAM | **YES (`< 1%` of budget)** |
