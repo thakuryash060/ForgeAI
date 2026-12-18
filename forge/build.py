@@ -20,56 +20,104 @@ from forge.report import generate_honest_report
 from forge.schemas import AgentDef, EvalSet, GroundabilityReport, PromptSlots, Requirements, RetrievalConfig
 
 
+def _tournament_entry(var_name: str, cand: AgentDef, results: List[Any], n_cases: int) -> Dict[str, Any]:
+    total = max(1, len(results))
+    passed = sum(1 for r in results if r.passed)
+    avg = round(sum(r.overall_score for r in results) / total, 4)
+    pass_rate = round(passed / total, 4)
+    hard_fails = sum(1 for r in results if not r.refusal_correct or not r.faithfulness_pass)
+    answer_words = [len(r.agent_output.answer.split()) for r in results if not r.agent_output.refused]
+    return {
+        "variant": var_name,
+        "agent_name": cand.agent_name,
+        "tournament_cases_evaluated": n_cases,
+        "pass_rate": pass_rate,
+        "train_pass_rate": pass_rate,
+        "holdout_pass_rate": None,
+        "avg_score": avg,
+        "composite_score": round(0.65 * pass_rate + 0.35 * avg, 4),
+        "hard_failures": hard_fails,
+        "avg_answer_words": round(sum(answer_words) / len(answer_words), 1) if answer_words else 0.0,
+        "prompt_chars": len(cand.system_prompt),
+        "retrieval": {"top_k": cand.retrieval.top_k, "min_retrieval_score": cand.retrieval.min_retrieval_score},
+        "is_winner": False,
+    }
+
+
+def _tournament_rank_key(entry: Dict[str, Any]) -> Tuple[float, int, float, int]:
+    """Composite score, then fewer hard failures (hallucinations/wrong refusals), then shorter answers, then shorter prompt."""
+    return (-entry["composite_score"], entry["hard_failures"], entry["avg_answer_words"], entry["prompt_chars"])
+
+
 def run_prompt_tournament(
     reqs: Requirements,
     corpus: IngestedCorpus,
     eval_set: EvalSet,
     llm: LLMClient,
     agent_name: Optional[str] = None,
+    round1_size: int = 6,
+    tie_margin: float = 0.01,
 ) -> Tuple[AgentDef, List[Dict[str, Any]]]:
     """
-    Stretch Goal 1: Prompt Tournament.
-    Proposes 3 candidate system prompt variants (`standard`, `conservative_auditor`, `concise_direct`),
-    evaluates all 3 on a stratified train-only subset (never leaking holdout cases),
-    and returns the winning candidate (`candidates[best_idx]`) for Iteration 0.
+    Stretch Goal 1: Prompt Tournament with successive halving (train cases only; holdout never touched).
+    Candidates: `standard`, `conservative_auditor` (stricter refusal threshold) and `concise_direct` (fewer chunks).
+    Round 1: all candidates on a stratified train subset. If the top two are within `tie_margin`, Round 2 runs only
+    the tied leaders on the remaining train cases and ranks them on all cases seen. If they are still level, the
+    tie is broken by fewer hard failures (hallucinations or wrong refusals), then shorter answers, then a shorter
+    system prompt (cheaper per call). The summary records which rule decided the winner and by what margin.
     """
     candidates = generate_candidate_prompts(reqs=reqs, corpus=corpus, llm=llm, agent_name=agent_name)
     variants = ["standard", "conservative_auditor", "concise_direct"]
+
+    train_cases = [c for c in eval_set.cases if c.split == "train"] or list(eval_set.cases)
+    by_type = {t: [c for c in train_cases if c.type == t] for t in ("answerable", "refuse", "edge")}
+    quota = {"answerable": 2, "refuse": 2, "edge": 2}
+    round1 = [c for t in ("answerable", "refuse", "edge") for c in by_type[t][: quota[t]]][:round1_size] or train_cases[:round1_size]
+    round1_ids = {c.id for c in round1}
+    round2 = [c for c in train_cases if c.id not in round1_ids][:round1_size]
+
+    results_by_var: Dict[str, List[Any]] = {}
     summary: List[Dict[str, Any]] = []
+    for var_name, cand in zip(variants, candidates):
+        res, _ = evaluate_agent_on_evalset(cand, EvalSet(cases=round1), corpus, llm)
+        results_by_var[var_name] = list(res)
+        entry = _tournament_entry(var_name, cand, res, len(round1))
+        entry["rounds"] = 1
+        summary.append(entry)
 
-    train_cases = [c for c in eval_set.cases if c.split == "train"]
-    tourney_cases = (
-        [c for c in train_cases if c.type == "answerable"][:2]
-        + [c for c in train_cases if c.type == "refuse"][:1]
-        + [c for c in train_cases if c.type == "edge"][:2]
-    ) or train_cases[:5] or eval_set.cases[:5]
-    tourney_eval = EvalSet(cases=tourney_cases)
+    ranked = sorted(summary, key=_tournament_rank_key)
+    decided_by = "round 1 composite score"
+    if len(ranked) > 1 and ranked[0]["composite_score"] - ranked[1]["composite_score"] < tie_margin and round2:
+        leaders = [e for e in ranked if ranked[0]["composite_score"] - e["composite_score"] < tie_margin]
+        for entry in leaders:
+            cand = candidates[variants.index(entry["variant"])]
+            res, _ = evaluate_agent_on_evalset(cand, EvalSet(cases=round2), corpus, llm)
+            results_by_var[entry["variant"]].extend(res)
+            updated = _tournament_entry(entry["variant"], cand, results_by_var[entry["variant"]], len(round1) + len(round2))
+            updated["rounds"] = 2
+            entry.update(updated)
+        ranked = sorted(summary, key=_tournament_rank_key)
+        decided_by = "round 2 composite score (tied leaders re-run on the remaining train cases)"
 
-    best_idx = 0
-    best_score = -1.0
+    if len(ranked) > 1:
+        a, b = ranked[0], ranked[1]
+        if a["composite_score"] - b["composite_score"] < 1e-9:
+            if a["hard_failures"] != b["hard_failures"]:
+                decided_by = "tie-break: fewer hallucinations / wrong refusals"
+            elif a["avg_answer_words"] != b["avg_answer_words"]:
+                decided_by = "tie-break: shorter answers at equal quality"
+            else:
+                decided_by = "tie-break: shorter system prompt at equal quality (cheaper per call)"
+        margin = round(a["composite_score"] - b["composite_score"], 4)
+    else:
+        margin = 0.0
 
-    for idx, (var_name, cand) in enumerate(zip(variants, candidates)):
-        _, metrics = evaluate_agent_on_evalset(cand, tourney_eval, corpus, llm)
-        comp = round(0.65 * metrics["train_pass_rate"] + 0.35 * metrics["avg_score"], 4)
-        summary.append(
-            {
-                "variant": var_name,
-                "agent_name": cand.agent_name,
-                "tournament_cases_evaluated": len(tourney_cases),
-                "pass_rate": metrics["overall_pass_rate"],
-                "train_pass_rate": metrics["train_pass_rate"],
-                "holdout_pass_rate": metrics["holdout_pass_rate"],
-                "avg_score": metrics["avg_score"],
-                "composite_score": comp,
-                "is_winner": False,
-            }
-        )
-        if comp > best_score:
-            best_score = comp
-            best_idx = idx
-
-    summary[best_idx]["is_winner"] = True
-    winning_candidate = copy.deepcopy(candidates[best_idx])
+    winner = ranked[0]
+    winner["is_winner"] = True
+    for e in summary:
+        e["decided_by"] = decided_by if e["is_winner"] else ""
+        e["margin_over_runner_up"] = margin if e["is_winner"] else None
+    winning_candidate = copy.deepcopy(candidates[variants.index(winner["variant"])])
     if agent_name:
         winning_candidate.agent_name = agent_name
     return winning_candidate, summary

@@ -25,7 +25,7 @@ def classify_failure(result: JudgeResult) -> FailureDiagnosis:
             )
             hint = "Lower `retrieval.min_retrieval_score` or refine `prompt_slots.refusal_rules` boundary."
         else:
-            signal = "Agent answered an out-of-scope or adversarial question that required refusal."
+            signal = f'Agent answered an out-of-scope or adversarial question that required refusal: "{result.question}"'
             hint = "Strengthen `prompt_slots.refusal_rules` with explicit must-refuse exclusions."
         return FailureDiagnosis(
             case_id=result.case_id,

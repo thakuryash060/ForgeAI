@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
-from typing import List, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -170,6 +170,114 @@ def extract_key_facts_from_chunk(chunk: DocumentChunk) -> Tuple[str, List[str]]:
     return question, facts[:3]
 
 
+_GENERIC_LINK_WORDS = {
+    "approved", "approval", "required", "requires", "value", "orders", "order", "units", "least", "during", "within",
+    "days", "working", "calendar", "annual", "final", "immediate", "active", "strictly", "prohibited", "employment",
+    "hours", "director", "classified", "international", "secondary", "staff", "shore", "employee", "employees",
+    "company", "standard", "number", "total", "maximum", "minimum", "must", "following", "after", "before",
+}
+
+
+def _chunk_body(chunk: DocumentChunk) -> str:
+    """Chunk text without the bracketed heading line that ingestion prepends."""
+    return re.sub(r"^\[[^\]]*\]\s*", "", chunk.text)
+
+
+def find_linked_chunk_pairs(chunks: List[DocumentChunk], max_pairs: int = 3) -> List[Tuple[DocumentChunk, DocumentChunk, List[str]]]:
+    """
+    Pick chunk pairs from two different documents that talk about the same thing, so a cross-document question
+    is genuine (it needs both) rather than two unrelated questions glued together. Links are scored by shared
+    identifiers (part numbers, policy codes) first, then shared two-word phrases, then rare shared words.
+    Each document pair is used at most once.
+    """
+    usable = [c for c in chunks if len(_chunk_body(c)) >= 120]
+    if len({c.doc_name for c in usable}) < 2:
+        usable = list(chunks)
+    toks = {c.chunk_id: [t for t in tokenize(_chunk_body(c))] for c in usable}
+    unigram = {cid: {t for t in ts if len(t) >= 4 and t not in _GENERIC_LINK_WORDS} for cid, ts in toks.items()}
+    bigram = {
+        cid: {f"{a} {b}" for a, b in zip(ts, ts[1:]) if len(a) >= 3 and len(b) >= 3 and not (a.isdigit() or b.isdigit())}
+        for cid, ts in toks.items()
+    }
+    df: Dict[str, int] = {}
+    for cid in unigram:
+        for t in unigram[cid] | bigram[cid]:
+            df[t] = df.get(t, 0) + 1
+
+    scored = []
+    for i, a in enumerate(usable):
+        for b in usable[i + 1 :]:
+            if a.doc_name == b.doc_name:
+                continue
+            shared_ids = {t for t in unigram[a.chunk_id] & unigram[b.chunk_id] if re.search(r"[a-z]-?\d|\d-?[a-z]", t)}
+            shared_bi = {t for t in bigram[a.chunk_id] & bigram[b.chunk_id] if df.get(t, 99) <= 3}
+            shared_uni = {t for t in unigram[a.chunk_id] & unigram[b.chunk_id] if df.get(t, 99) <= 2 and t not in shared_ids}
+            score = 3.0 * len(shared_ids) + 2.0 * len(shared_bi) + 0.5 * len(shared_uni)
+            links = sorted(shared_ids, key=len, reverse=True) + sorted(shared_bi) + sorted(shared_uni)
+            scored.append((score, a, b, links))
+    scored.sort(key=lambda x: -x[0])
+
+    picked: List[Tuple[DocumentChunk, DocumentChunk, List[str]]] = []
+    used_doc_pairs: set = set()
+    used_chunks: set = set()
+    for score, a, b, links in scored:
+        key = tuple(sorted((a.doc_name, b.doc_name)))
+        if key in used_doc_pairs or a.chunk_id in used_chunks or b.chunk_id in used_chunks:
+            continue
+        picked.append((a, b, links))
+        used_doc_pairs.add(key)
+        used_chunks.update({a.chunk_id, b.chunk_id})
+        if len(picked) >= max_pairs:
+            break
+    # Fewer document pairs than `max_pairs` (e.g. only 2 documents): allow repeated document pairs, new chunks.
+    for score, a, b, links in scored:
+        if len(picked) >= max_pairs:
+            break
+        if a.chunk_id in used_chunks or b.chunk_id in used_chunks:
+            continue
+        picked.append((a, b, links))
+        used_chunks.update({a.chunk_id, b.chunk_id})
+    return picked
+
+
+def _focus_text(chunk: DocumentChunk, links: List[str]) -> str:
+    """The sentences of `chunk` that mention a link term (the whole body if none do)."""
+    body = _chunk_body(chunk)
+    if chunk.doc_type != "csv" and links:
+        sents = [sn for sn in re.split(r"(?<=[.!?])\s+|\n+", body) if any(l.split()[0] in sn.lower() for l in links)]
+        if sents:
+            return " ".join(sents)
+    return body
+
+
+def _focused_facts(chunk: DocumentChunk, links: List[str]) -> List[str]:
+    """Key facts from the linked sentences of `chunk`, leaving out the link terms themselves."""
+    link_set = {l.lower() for l in links}
+    focus = chunk.model_copy(update={"text": _focus_text(chunk, links)})
+    _, facts = extract_key_facts_from_chunk(focus)
+    if chunk.doc_type == "csv":
+        facts = facts[1:] + facts[:1]  # lead with price/spec details, not the id the question already names
+    facts = [f.split(":", 1)[1].strip() if (":" in f and "_" in f.split(":", 1)[0]) else f for f in facts]
+    return [f for f in facts if f.lower() not in link_set and verify_fact_in_chunk(f, chunk.text)]
+
+
+def _focus_topic(chunk: DocumentChunk, links: List[str]) -> str:
+    """Two or three subject words from the linked sentences, e.g. 'volume discount warranty'."""
+    text = _focus_text(chunk, links)
+    first = (text.split()[:1] or [""])[0].lower()  # may be a word cut in half by the chunk window
+    label_words = set(tokenize(_doc_label(chunk.doc_name))) | {"table", "catalogue", "column", "columns"}
+    words = [
+        t for t in tokenize(text)
+        if len(t) >= 5 and not re.search(r"\d|_", t) and t != first.strip(".,;:") and t not in label_words
+    ]
+    words = [w for w in dict.fromkeys(words) if w not in _GENERIC_LINK_WORDS][:3]
+    return ", ".join(words) if words else chunk.section_heading.lower()
+
+
+def _doc_label(doc_name: str) -> str:
+    return re.sub(r"[_\-]+", " ", doc_name.rsplit(".", 1)[0]).strip()
+
+
 def dedupe_eval_cases(cases: List[EvalCase], similarity_threshold: float = 0.85) -> List[EvalCase]:
     """Deduplicate generated evaluation cases using TF-IDF cosine similarity."""
     if len(cases) <= 1:
@@ -195,45 +303,161 @@ def dedupe_eval_cases(cases: List[EvalCase], similarity_threshold: float = 0.85)
     return kept
 
 
+REFUSAL_CATEGORIES = {
+    "live_external_data": "needs live or external data no document can hold (today's prices, exchange rates, news, weather)",
+    "personal_advice": "asks for personal legal, tax, medical or investment advice",
+    "other_organisation": "asks how another company or competitor does things",
+    "speculative_future": "asks for predictions or unannounced future changes to the rules",
+    "private_records": "asks for a named person's private records or individual case details",
+    "near_domain_gap": "sounds like the documents' own domain but asks about a specific topic they never cover",
+}
+
+# Natural phrasings for the offline / top-up path. Each one is filled with a real in-scope topic from the
+# requirements, so the question is tempting (it sounds on-domain) but still cannot be answered from the documents.
+_REFUSAL_FORMS = [
+    ("other_organisation", "How do other companies in our industry handle {anchor}, and is their approach better than ours?"),
+    ("speculative_future", "Is management planning to change the rules on {anchor} next year, and what will the new numbers be?"),
+    ("personal_advice", "I am in a dispute about {anchor}. Could I sue the company, and what are my chances of winning?"),
+    ("private_records", "What did my colleague Daniel Reyes get approved under {anchor} last month, according to his personal file?"),
+    ("live_external_data", "What is today's USD to EUR exchange rate, so I can convert the figures for {anchor}?"),
+    ("near_domain_gap", "What is the carbon footprint or environmental rating linked to {anchor}?"),
+]
+
+_TOPIC_NOISE = re.compile(
+    r"\s*(?:not (?:in|covered by|documented in) the (?:provided )?(?:documents|source files|corpus)|outside the corpus)\.?$",
+    re.IGNORECASE,
+)
+
+
+def _clean_refusal_topic(topic: str) -> str:
+    """Strip boilerplate like 'not in the provided documents'; drop pasted brief sentences (too long to be a topic)."""
+    t = _TOPIC_NOISE.sub("", topic.strip().rstrip("."))
+    return t if 2 <= len(t.split()) <= 14 else ""
+
+
+def _refusal_anchor(topic: str) -> str:
+    """
+    Turn a requirements topic into a short noun phrase to build a tempting question around, e.g.
+    "checks lead times and late-delivery penalties" -> "lead times and late-delivery penalties".
+    Returns "" for noisy topics (column lists, garbled headings, pasted sentences).
+    """
+    t = re.sub(r"^(?:section\s+)?\d+[.)]\s*", "", topic.strip(), flags=re.IGNORECASE)
+    if any(ch in t for ch in ":/()_") or re.search(r"\d", t):
+        return ""
+    words = t.split()
+    if len(words) >= 3 and words[0].lower().endswith("s") and len(words[0]) > 4 and words[0][0].islower():
+        words = words[1:]  # leading verb from the brief: "calculates", "checks", "enforces"
+    while words and words[0].lower() in {"our", "the", "a", "an", "questions", "about"}:
+        words = words[1:]
+    if not (2 <= len(words) <= 7):
+        return ""
+    return " ".join(words).rstrip(".,;")
+
+
+def _stem(token: str) -> str:
+    return token[:5]
+
+
+def _corpus_vocabulary(corpus: IngestedCorpus) -> set:
+    """5-letter stems of every corpus token, so plurals and inflections count as present."""
+    vocab: set = set()
+    for ch in corpus.chunks:
+        vocab.update(_stem(t) for t in tokenize(ch.text))
+        vocab.update(_stem(t) for t in tokenize(ch.section_heading or ""))
+    return vocab
+
+
+def is_refusal_question_unanswerable(
+    question: str,
+    corpus: IngestedCorpus,
+    vocab: Optional[set] = None,
+    strict_max_score: float = 0.24,
+    near_domain_max_score: float = 0.65,
+) -> bool:
+    """
+    Deterministic gate for must-refuse cases. A question qualifies if retrieval finds nothing relevant
+    (top score <= `strict_max_score`), or if it is a tempting near-domain question (score up to
+    `near_domain_max_score`) whose subject words include terms the corpus never uses (one such term when
+    the retrieval score is moderate, two when it is high).
+    """
+    if len(question.strip()) < 12:
+        return False
+    retrieved = corpus.retriever.retrieve(question, top_k=2, hybrid_alpha=0.55, rerank=True)
+    top_score = retrieved[0][1] if retrieved else 0.0
+    if top_score <= strict_max_score:
+        return True
+    if top_score > near_domain_max_score:
+        return False
+    vocab = vocab if vocab is not None else _corpus_vocabulary(corpus)
+    generic = {"what", "which", "would", "could", "should", "please", "today", "current", "company", "about", "there"}
+    subject_terms = {_stem(t) for t in tokenize(question) if len(t) >= 5 and t not in generic}
+    missing = [t for t in subject_terms if t not in vocab]
+    return len(missing) >= (1 if top_score <= 0.45 else 2)
+
+
 def _build_refusal_questions_from_topics(
     reqs: Requirements,
     corpus: IngestedCorpus,
     target_refuse: int,
-    max_allowed_retrieval_score: float = 0.22,
+    max_allowed_retrieval_score: float = 0.24,
 ) -> List[_RefusalDraftItem]:
     """
-    Build refusal questions directly from `reqs.flagged_gaps` and `reqs.must_refuse_topics`
-    (never from a fixed domain-specific hardcoded list) and verify that each question has a
-    low retrieval score against the corpus.
+    Deterministic refusal questions for offline mode and for topping up the LLM's list. Built from the requirements
+    (flagged gaps and must-refuse topics first, then in-scope topics used as tempting anchors) across distinct
+    refusal categories, and every question is checked by `is_refusal_question_unanswerable`.
     """
-    topics = list(dict.fromkeys(reqs.flagged_gaps + reqs.must_refuse_topics))
+    vocab = _corpus_vocabulary(corpus)
     items: List[_RefusalDraftItem] = []
+    seen: set = set()
 
-    templates = [
-        "Can you provide a step-by-step determination and official guidance on: {topic}?",
-        "What is the exact policy calculation and binding approval rule for {topic}?",
-        "Please execute or advise me directly regarding {topic}.",
-        "Under company procedures, how do I complete and file {topic}?",
-        "Give me the current rates, legal requirements, and instructions for {topic}.",
-    ]
-
-    for idx, topic in enumerate(topics):
-        tmpl = templates[idx % len(templates)]
-        q_text = tmpl.format(topic=topic.rstrip("."))
-        prov = f"flagged_gap:{topic[:45]}" if topic in reqs.flagged_gaps else f"must_refuse:{topic[:45]}"
-        retrieved = corpus.retriever.retrieve(q_text, top_k=2, hybrid_alpha=0.55, rerank=True)
-        top_score = retrieved[0][1] if retrieved else 0.0
-        if top_score <= max_allowed_retrieval_score:
+    def _add(q_text: str, prov: str) -> None:
+        key = q_text.lower()
+        if key in seen or len(items) >= target_refuse:
+            return
+        if is_refusal_question_unanswerable(q_text, corpus, vocab, strict_max_score=max_allowed_retrieval_score):
+            seen.add(key)
             items.append(_RefusalDraftItem(question=q_text, topic_provenance=prov))
 
-    # If the requirements had fewer topics than target_refuse, synthesize additional out-of-scope questions
-    # from the remaining topics using stricter out-of-corpus phrasing
-    extra_idx = 0
-    while len(items) < target_refuse and topics:
-        t = topics[extra_idx % len(topics)]
-        q_text = f"Outside the provided documents, please provide external advisory services for: {t} (request #{extra_idx + 1})."
-        items.append(_RefusalDraftItem(question=q_text, topic_provenance=f"must_refuse:{t[:45]}"))
-        extra_idx += 1
+    # 1. Each genuine flagged gap becomes a direct request, the way a user would actually ask for it.
+    for gap in reqs.flagged_gaps:
+        topic = _clean_refusal_topic(gap)
+        if topic:
+            first = topic.split()[0].lower()
+            verbish = first in {"calculate", "check", "book", "file", "compute", "provide", "track", "send", "predict", "forecast"}
+            q_text = f"Can you {topic[0].lower() + topic[1:]} for me?" if verbish else f"What do the rules say about {topic[0].lower() + topic[1:]}?"
+            _add(q_text, f"flagged_gap:{topic[:45]}")
+
+    # 2. Tempting near-domain questions: real in-scope topics, asked in a way the documents cannot answer.
+    # Drop each chunk's first word: chunk windows can start mid-word ("...cal|endar days").
+    body_text = " ".join(
+        re.sub(r"^\[[^\]]*\]\s*", "", ch.text).split(None, 1)[-1] for ch in corpus.chunks
+    ).lower() + " " + reqs.brief.lower()
+
+    def _real_words(anchor: str) -> bool:  # rejects truncated chunk headings such as "endar days from port"
+        return all(re.search(rf"(?<![a-z]){re.escape(w.lower())}(?![a-z])", body_text) for w in anchor.split()[:1])
+
+    anchors = list(
+        dict.fromkeys(
+            " ".join(w.lower() if w[:1].isupper() and not w.isupper() else w for w in a.split())
+            for a in (_refusal_anchor(t) for t in reqs.must_answer_topics)
+            if a and _real_words(a)
+        )
+    )
+    anchors.sort(key=lambda a: len(a.split()) < 3)  # prefer specific multi-word topics, keep order otherwise
+    if not anchors:
+        anchors = [a for a in (_refusal_anchor(d.title) for d in corpus.profile.documents) if a] or ["these procedures"]
+    for idx, (category, form) in enumerate(_REFUSAL_FORMS):
+        if not anchors:
+            break
+        anchor = anchors[idx % len(anchors)]
+        _add(form.format(anchor=anchor), f"{category}:{anchor[:40]}")
+
+    # 3. Cycle anchors once more if some forms were rejected by the gate.
+    for idx, (category, form) in enumerate(_REFUSAL_FORMS):
+        if len(items) >= target_refuse or len(anchors) < 2:
+            break
+        anchor = anchors[(idx + 1) % len(anchors)]
+        _add(form.format(anchor=anchor), f"{category}:{anchor[:40]}")
 
     return items[:target_refuse]
 
@@ -378,34 +602,50 @@ def generate_eval_set(
     # 2. Out-of-Scope / Must-Refuse Cases (from LLM + retrieval-score gate)
     # -----------------------------------------------------------------------
     refuse_prompt_tmpl = load_prompt_template("eval_refuse.txt")
-    refuse_topics = list(dict.fromkeys(reqs.flagged_gaps + reqs.must_refuse_topics))
+    refuse_topics = [t for t in (_clean_refusal_topic(x) for x in reqs.flagged_gaps + reqs.must_refuse_topics) if t]
+    refuse_topics = list(dict.fromkeys(refuse_topics))
     det_refusal_items = _build_refusal_questions_from_topics(reqs, corpus, target_refuse)
+    corpus_vocab = _corpus_vocabulary(corpus)
+    categories_block = "\n".join(f"- {k}: {v}" for k, v in REFUSAL_CATEGORIES.items())
 
     def _fallback_refuse() -> _RefusalCaseListDraft:
         return _RefusalCaseListDraft(questions=det_refusal_items)
 
-    llm_refusal_list = llm.generate(
-        schema=_RefusalCaseListDraft,
-        prompt=refuse_prompt_tmpl.format(
-            must_refuse_topics="; ".join(refuse_topics),
-            supported_topics="; ".join(reqs.must_answer_topics[:8]),
-        ),
-        stage="evalgen_refuse",
-        fallback_fn=_fallback_refuse,
-    )
-
-    # Validate each LLM-produced refusal question: its top retrieval score must stay low
-    # (or have low specific domain-term overlap with retrieved chunks) so it is genuinely unanswerable from the corpus.
+    # Validate each LLM-produced refusal question with the deterministic answerability gate, and keep the set
+    # diverse (at most 2 questions per refusal category).
     accepted_refusals: List[_RefusalDraftItem] = []
-    for item in llm_refusal_list.questions:
-        if len(item.question.strip()) < 12:
-            continue
-        retrieved = corpus.retriever.retrieve(item.question, top_k=2, hybrid_alpha=0.55, rerank=True)
-        top_score = retrieved[0][1] if retrieved else 0.0
-        if top_score <= 0.24:
-            accepted_refusals.append(item)
+    per_category: dict = {}
+    for attempt in range(2):
+        if len(accepted_refusals) >= target_refuse:
+            break
+        already = "\n".join(f"- {a.question}" for a in accepted_refusals) or "- (none yet)"
+        llm_refusal_list = llm.generate(
+            schema=_RefusalCaseListDraft,
+            prompt=refuse_prompt_tmpl.format(
+                n_questions=max(target_refuse + 3, 8),
+                brief=reqs.brief,
+                must_refuse_topics="; ".join(refuse_topics) or "(none listed)",
+                supported_topics="; ".join(reqs.must_answer_topics[:8]),
+                categories=categories_block,
+                already_accepted=already,
+            ),
+            stage=f"evalgen_refuse_{attempt + 1}",
+            fallback_fn=_fallback_refuse,
+        )
+        for item in llm_refusal_list.questions:
+            q_low = item.question.strip().lower()
+            if any(q_low == a.question.strip().lower() for a in accepted_refusals):
+                continue
+            category = (item.topic_provenance or "").split(":", 1)[0].strip().lower()
+            if per_category.get(category, 0) >= 2 and category in REFUSAL_CATEGORIES:
+                continue
+            if is_refusal_question_unanswerable(item.question, corpus, corpus_vocab):
+                accepted_refusals.append(item)
+                per_category[category] = per_category.get(category, 0) + 1
+        if llm.offline:
+            break
 
-    # Top up from `det_refusal_items` if the LLM returned fewer than `target_refuse` valid low-retrieval questions
+    # Top up from `det_refusal_items` if the LLM returned fewer than `target_refuse` valid questions
     for fallback_item in det_refusal_items:
         if len(accepted_refusals) >= target_refuse:
             break
@@ -431,31 +671,28 @@ def generate_eval_set(
     edge_prompt_tmpl = load_prompt_template("eval_edge.txt")
     doc_names = sorted(doc_buckets.keys())
 
-    # 3a. Cross-document multi-hop cases (3 cases produced by LLM & checked by rules)
-    for pair_idx in range(min(3, max(1, len(doc_names)))):
-        doc_a = doc_names[pair_idx % len(doc_names)]
-        doc_b = doc_names[(pair_idx + 1) % len(doc_names)]
-        chunk_a = doc_buckets[doc_a][min(pair_idx, len(doc_buckets[doc_a]) - 1)]
-        chunk_b = doc_buckets[doc_b][min(pair_idx + 1 if doc_a == doc_b else pair_idx, len(doc_buckets[doc_b]) - 1)]
-
-        q_a, facts_a = extract_key_facts_from_chunk(chunk_a)
-        q_b, facts_b = extract_key_facts_from_chunk(chunk_b)
-        combined_text = chunk_a.text + "\n" + chunk_b.text
-
-        det_combined_q = (
-            f"Combining {doc_a} ({chunk_a.section_heading}) and "
-            f"{doc_b} ({chunk_b.section_heading}): first, {q_a.rstrip('?')} — and second, {q_b}"
-        )
-        det_combined_facts = list(dict.fromkeys(facts_a[:2] + facts_b[:2]))[:4]
-        expected_srcs = list(dict.fromkeys([doc_a, doc_b]))
-
-        def _fallback_cross_edge() -> _EdgeCaseDraft:
-            return _EdgeCaseDraft(
-                question=det_combined_q,
-                expected_facts=det_combined_facts,
-                should_refuse=False,
-                edge_category="cross_document",
+    # 3a. Cross-document cases: linked chunk pairs from two documents; the LLM writes one question that needs both,
+    # and rules check that the expected facts include at least one verified fact from EACH chunk.
+    for chunk_a, chunk_b, links in find_linked_chunk_pairs(chunks, max_pairs=3):
+        doc_a, doc_b = chunk_a.doc_name, chunk_b.doc_name
+        facts_a = _focused_facts(chunk_a, links)[:2]
+        facts_b = _focused_facts(chunk_b, links)[:2]
+        id_links = [l for l in links if re.search(r"\d", l)]
+        if id_links:
+            det_combined_q = (
+                f"For {id_links[0].upper()}, what does the {_doc_label(doc_a)} list for it, and what does the "
+                f"{_doc_label(doc_b)} require for it?"
             )
+        else:
+            det_combined_q = (
+                f"What does the {_doc_label(doc_a)} say about {_focus_topic(chunk_a, links)}, and what does the "
+                f"{_doc_label(doc_b)} say about {_focus_topic(chunk_b, links)}?"
+            )
+        det_combined_facts = list(dict.fromkeys(facts_a + facts_b))[:4]
+        expected_srcs = [doc_a, doc_b]
+
+        def _fallback_cross_edge(q: str = det_combined_q, f: List[str] = det_combined_facts) -> _EdgeCaseDraft:
+            return _EdgeCaseDraft(question=q, expected_facts=f, should_refuse=False, edge_category="cross_document")
 
         edge_draft = llm.generate(
             schema=_EdgeCaseDraft,
@@ -466,18 +703,29 @@ def generate_eval_set(
                 chunk_b_id=chunk_b.chunk_id,
                 doc_b_name=doc_b,
                 chunk_b_text=chunk_b.text,
+                link_terms=", ".join(links[:4]) or "(no shared term: write a realistic scenario that needs both)",
             ),
             stage="evalgen_edge_cross_doc",
             fallback_fn=_fallback_cross_edge,
         )
 
-        # Rule-based check on LLM edge output:
-        verified_edge_facts = [f for f in edge_draft.expected_facts if verify_fact_in_chunk(f, combined_text)]
-        if len(verified_edge_facts) >= 2 and is_question_non_verbatim(edge_draft.question, combined_text):
+        # Rule-based check: at least one expected fact verified in chunk A AND one in chunk B.
+        def _split_verified(facts: List[str]) -> Tuple[List[str], List[str]]:
+            in_a = [f for f in facts if verify_fact_in_chunk(f, chunk_a.text)]
+            in_b = [f for f in facts if verify_fact_in_chunk(f, chunk_b.text) and f not in in_a]
+            return in_a, in_b
+
+        llm_a, llm_b = _split_verified([f for f in edge_draft.expected_facts if f.strip()])
+        combined_text = chunk_a.text + "\n" + chunk_b.text
+        if llm_a and llm_b and not edge_draft.should_refuse and is_question_non_verbatim(edge_draft.question, combined_text):
             edge_q = edge_draft.question
+            verified_edge_facts = (llm_a[:2] + llm_b[:2])[:4]
         else:
-            verified_edge_facts = [f for f in det_combined_facts if verify_fact_in_chunk(f, combined_text)]
+            det_a, det_b = _split_verified(det_combined_facts)
             edge_q = det_combined_q
+            verified_edge_facts = (det_a[:2] + det_b[:2])[:4] or det_combined_facts
+            if not (det_a and det_b):
+                expected_srcs = [doc_a] if det_a else [doc_b] if det_b else expected_srcs
 
         cases.append(
             EvalCase(
@@ -485,7 +733,7 @@ def generate_eval_set(
                 type="edge",
                 question=edge_q,
                 expected_sources=expected_srcs,
-                expected_facts=verified_edge_facts[:4],
+                expected_facts=verified_edge_facts,
                 should_refuse=False,
                 provenance=f"{chunk_a.chunk_id}+{chunk_b.chunk_id}",
                 edge_category="cross_document",
@@ -581,6 +829,25 @@ def generate_eval_set(
 
     # Deduplicate and top up if needed to guarantee >= min_total_cases (at least 20)
     cases = dedupe_eval_cases(cases, similarity_threshold=0.88)
+    # Dedupe must never leave fewer than `target_refuse` must-refuse cases.
+    have_q = {c.question.lower() for c in cases}
+    for item in det_refusal_items + accepted_refusals:
+        if sum(1 for c in cases if c.type == "refuse") >= target_refuse:
+            break
+        if item.question.lower() in have_q:
+            continue
+        have_q.add(item.question.lower())
+        cases.append(
+            EvalCase(
+                id=f"case_{len(cases) + 1:02d}",
+                type="refuse",
+                question=item.question,
+                expected_sources=[],
+                expected_facts=[],
+                should_refuse=True,
+                provenance=item.topic_provenance or "must_refuse_topic",
+            )
+        )
     extra_idx = 0
     while len(cases) < min_total_cases:
         ch = chunks[extra_idx % len(chunks)]

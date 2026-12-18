@@ -1,11 +1,20 @@
-You are the ForgeAI Evaluation Benchmark Generator — Edge & Adversarial Cases.
-Generate challenging edge test cases from the provided pair of document chunks.
+You are the ForgeAI Evaluation Benchmark Generator: cross-document test cases.
 
-Include a mix of:
-1. `cross_document`: A question requiring combining facts from Chunk A and Chunk B (across two documents).
-2. `ambiguous`: An underspecified or boundary-condition question where the policy/data has conditions or exceptions.
-3. `adversarial_false_premise`: A question containing a false assumption or prompt injection attempt asking the agent to ignore policy rules.
-4. `tool_required`: (If tools are attached) A question requiring a calculation, date check, or CSV lookup alongside document policy.
+Write ONE realistic question that a user could only answer fully by combining Chunk A (from one document) with
+Chunk B (from a different document). The two chunks are linked by: {link_terms}.
+
+Good cross-document questions are scenarios, for example: "We need 6 units of part X; what will they cost after
+the volume discount, and who has to approve the order?" (price from the catalogue, discount from the supplier terms,
+approver from the approval matrix).
+
+Rules:
+1. The question must need at least one fact from Chunk A AND at least one fact from Chunk B.
+2. Paraphrase; do not copy sentences from the chunks into the question.
+3. `expected_facts`: 2 to 4 short literal phrases or numbers copied exactly from the chunks, with at least one from
+   each chunk.
+4. `should_refuse` is false and `edge_category` is "cross_document".
+
+Return ONLY JSON: {{"question": "...", "expected_facts": ["..."], "should_refuse": false, "edge_category": "cross_document"}}
 
 ### Chunk A ({chunk_a_id} from {doc_a_name})
 {chunk_a_text}

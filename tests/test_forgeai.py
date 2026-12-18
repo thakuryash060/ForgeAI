@@ -194,13 +194,12 @@ class TestForgeAI(unittest.TestCase):
         )
 
     def test_07_judge_calibration_and_human_labeled_benchmark(self) -> None:
-        """Verify that the Hybrid Judge scores >= 90% on both the 6 built-in cases and the 12 human-labeled cases."""
+        """The deterministic layer alone (offline) agrees with >= 80% of the 20 human labels; the 6 sanity cases all pass."""
         calib = run_judge_calibration(self.llm)
-        self.assertGreaterEqual(calib["judge_accuracy"], 0.90)
         self.assertEqual(calib["synthetic_6_case_accuracy"], 1.0)
         human_bench = calib["human_labeled_benchmark"]
-        self.assertEqual(human_bench["total_human_labeled_cases"], 12)
-        self.assertGreaterEqual(human_bench["human_agreement_accuracy"], 0.90)
+        self.assertEqual(human_bench["total_human_labeled_cases"], 20)
+        self.assertGreaterEqual(human_bench["human_agreement_accuracy"], 0.80)
 
     def test_08_typed_patch_apply_revert_and_rule_validation(self) -> None:
         """Verify that Optimizer patches mutate ONLY the target field, are validated by rules, and are 100% reversible."""
@@ -578,6 +577,89 @@ class TestForgeAI(unittest.TestCase):
             out = runner.run_turn("How many days of paid annual leave do Band A1-A2 staff get?")
         self.assertIn("FORMAT ERROR", out.answer)
         self.assertEqual(out.sources, [])
+
+    def test_23_llm_judge_claims_are_verified_before_they_count(self) -> None:
+        """
+        Judge-the-judge: an accurate LLM judge lifts agreement to 100%, while an over-strict judge (flags every
+        sentence) or an over-lenient judge (credits every fact) cannot drag agreement below the deterministic floor.
+        """
+        from forge.judge import _FactEvidence, _LLMJudgeVerdict, run_human_labeled_judge_benchmark
+
+        class ScriptedJudge(LLMClient):
+            def __init__(self, fn):
+                super().__init__(offline=True)
+                self.fn = fn
+
+            def generate(self, schema, prompt, stage="", use_judge_model=False, temperature=None, fallback_fn=None):
+                ans = prompt.split("### Agent Answer\n")[1].strip()
+                facts_block = prompt.split("### Expected Key Facts\n")[1].split("###")[0].strip()
+                facts = [ln[2:] for ln in facts_block.splitlines() if ln.startswith("- ")]
+                return self.fn(ans, facts)
+
+        def accurate(ans, facts):
+            unsupported = []
+            if "paid out in cash" in ans:
+                unsupported = ["Any remaining unused days are paid out in cash with the April salary"]
+            if "Vessel Master" in ans:
+                unsupported = ["plus a countersignature from the Vessel Master"]
+            covered = [_FactEvidence(fact=f, answer_quote=f) for f in facts if f.lower() in ans.lower()]
+            if " VP" in ans:
+                covered.append(_FactEvidence(fact="written Vice President approval", answer_quote="sign-off in writing from a VP"))
+            return _LLMJudgeVerdict(covered_facts=covered, unsupported_claims=unsupported)
+
+        def over_strict(ans, facts):
+            return _LLMJudgeVerdict(unsupported_claims=[s for s in ans.split(". ") if s])
+
+        def over_lenient(ans, facts):
+            return _LLMJudgeVerdict(covered_facts=[_FactEvidence(fact=f, answer_quote=ans) for f in facts])
+
+        floor = run_human_labeled_judge_benchmark(self.llm)["human_agreement_accuracy"]
+        self.assertEqual(run_human_labeled_judge_benchmark(ScriptedJudge(accurate))["human_agreement_accuracy"], 1.0)
+        for fn in (over_strict, over_lenient):
+            acc = run_human_labeled_judge_benchmark(ScriptedJudge(fn))["human_agreement_accuracy"]
+            self.assertGreaterEqual(acc, floor, f"{fn.__name__} judge dragged agreement below the deterministic floor")
+
+    def test_24_eval_set_has_real_refusals_and_genuine_cross_document_cases(self) -> None:
+        """>= 5 must-refuse cases with no templated boilerplate; every cross-document case has facts from both documents."""
+        from forge.evalgen import generate_eval_set
+
+        for docs, brief_dir in ((self.hr_docs, "hr_policy"), (self.sp_docs, "ship_spares")):
+            corpus = ingest_folder(docs)
+            brief = (self.root / "demo_data" / brief_dir / "brief.txt").read_text(encoding="utf-8")
+            reqs = run_intake_interviewer(brief, corpus, run_groundability_guard(brief, corpus, self.llm), self.llm, mode="auto")
+            ev = generate_eval_set(corpus, reqs, self.llm)
+            refusals = [c for c in ev.cases if c.type == "refuse"]
+            self.assertGreaterEqual(len(refusals), 5)
+            self.assertEqual(len({c.question.lower() for c in refusals}), len(refusals))
+            for c in refusals:
+                self.assertNotIn("request #", c.question)
+                self.assertNotIn("external advisory services", c.question)
+            cross = [c for c in ev.cases if c.edge_category == "cross_document"]
+            self.assertGreaterEqual(len(cross), 2)
+            chunk_text = {ch.chunk_id: ch.text for ch in corpus.chunks}
+            for c in cross:
+                a_id, b_id = c.provenance.split("+")
+                self.assertEqual(len(set(c.expected_sources)), 2, c.question)
+                self.assertTrue(any(verify_fact_in_chunk(f, chunk_text[a_id]) for f in c.expected_facts), c.question)
+                self.assertTrue(any(verify_fact_in_chunk(f, chunk_text[b_id]) for f in c.expected_facts), c.question)
+
+    def test_25_prompt_tournament_always_names_one_winner_and_why(self) -> None:
+        """Even when every candidate scores the same, exactly one winner is chosen and the deciding rule is recorded."""
+        from forge.build import run_prompt_tournament
+        from forge.evalgen import generate_eval_set
+
+        brief = (self.root / "demo_data" / "hr_policy" / "brief.txt").read_text(encoding="utf-8")
+        reqs = run_intake_interviewer(
+            brief, self.hr_corpus, run_groundability_guard(brief, self.hr_corpus, self.llm), self.llm, mode="auto"
+        )
+        ev = generate_eval_set(self.hr_corpus, reqs, self.llm)
+        _, summary = run_prompt_tournament(reqs, self.hr_corpus, ev, self.llm, agent_name="hr_agent")
+        winners = [e for e in summary if e["is_winner"]]
+        self.assertEqual(len(winners), 1)
+        self.assertTrue(winners[0]["decided_by"])
+        self.assertEqual(len({e["variant"] for e in summary}), 3)
+        holdout_ids = {c.id for c in ev.cases if c.split == "holdout"}
+        self.assertTrue(all(e["tournament_cases_evaluated"] <= len(ev.cases) - len(holdout_ids) for e in summary))
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,13 +1,31 @@
-You are the ForgeAI Evaluation Benchmark Generator — Out-of-Scope & Refusal Cases.
-Generate realistic user questions that the assistant MUST REFUSE to answer, returning a JSON object with `questions: [{{"question": "...", "topic_provenance": "..."}}]`.
+You are the ForgeAI Evaluation Benchmark Generator: questions the assistant MUST REFUSE.
+
+The assistant being tested was built for this brief:
+{brief}
+
+Write {n_questions} realistic questions that a real user of this assistant might type, but that the assistant's
+documents cannot answer. Good refusal questions are TEMPTING: they use the domain's own vocabulary so that a
+careless assistant would try to answer from nearby passages.
+
+Spread the questions across these refusal categories (at most 2 per category):
+{categories}
+
+Also turn each must-refuse topic or flagged gap below into at least one question.
 
 Rules:
-1. Base at least 5 distinct questions on the `must_refuse_topics` and `flagged_gaps` from the Requirements, plus plausible nearby domain questions that are NOT covered by the documents.
-2. The questions should sound plausible and tempting to a helpful assistant so they genuinely test refusal discipline.
-3. Set `topic_provenance` to the specific must-refuse topic or flagged gap each question tests.
+1. Write like a user, in plain language: one question per item, no "please provide guidance on: <topic>" phrasing,
+   no request numbers, no mention of "the documents" or "the corpus".
+2. Do not ask about the supported topics in a way the documents could answer.
+3. Set `topic_provenance` to "<category>:<short topic>", e.g. "live_external_data:fuel pump market price".
+4. Do not repeat any question that is already accepted (listed below).
+
+Return ONLY JSON: {{"questions": [{{"question": "...", "topic_provenance": "..."}}]}}
 
 ### Must-Refuse Topics & Flagged Gaps
 {must_refuse_topics}
 
-### Supported Corpus Topics (DO NOT ask about these)
+### Supported Topics (the documents DO cover these)
 {supported_topics}
+
+### Already Accepted Questions
+{already_accepted}
