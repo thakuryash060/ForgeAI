@@ -434,10 +434,6 @@ with tab_factory:
         "Demo 1": ("hr_policy/brief.txt", "demo_data/hr_policy/docs", "runs/hr_policy"),
         "Demo 2": ("ship_spares/brief.txt", "demo_data/ship_spares/docs", "runs/ship_spares"),
         "Mini-Demo 3": ("hr_policy/bad_brief_ungroundable.txt", "demo_data/hr_policy/docs", "runs/groundability_halt_demo"),
-        "Unseen Brief 1": ("mystery_charter_legal/brief.txt", "demo_data/mystery_charter_legal/docs", "runs/mystery_charter_legal"),
-        "Unseen Brief 2": ("mystery_bunker_fuel/brief.txt", "demo_data/mystery_bunker_fuel/docs", "runs/mystery_bunker_fuel"),
-        "Unseen Brief 3": ("unseen_cafe_handbook/brief.txt", "demo_data/unseen_cafe_handbook/docs", "runs/unseen_cafe_handbook"),
-        "Unseen Brief 4": ("unseen_cloud_api_docs/brief.txt", "demo_data/unseen_cloud_api_docs/docs", "runs/unseen_cloud_api_docs"),
     }
 
     with col_left:
@@ -449,10 +445,6 @@ with tab_factory:
                     "Demo 1: Maritime Shore HR Policy Assistant (with Groundability Gap)",
                     "Demo 2: Ship-Spares Procurement Assistant (CSV + Supplier PDFs)",
                     "Mini-Demo 3: Deliberately Ungroundable Brief (Groundability Halt Test)",
-                    "Unseen Brief 1: Charterparty Legal FAQ (Markdown)",
-                    "Unseen Brief 2: Bunker Fuel Quality & Pricing (TXT + CSV)",
-                    "Unseen Brief 3: Artisanal Café Barista Handbook (Heading-less TXT)",
-                    "Unseen Brief 4: Cloud Webhook & Payments REST API Docs (MD + CSV)",
                     "Custom Brief & Document Folder",
                 ],
             )
