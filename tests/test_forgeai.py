@@ -334,7 +334,7 @@ class TestForgeAI(unittest.TestCase):
             self.assertTrue((out_dir / "report.md").exists())
             self.assertTrue((out_dir / "scorecard.json").exists())
 
-    def test_14_provider_priority_gemini_then_groq_then_ollama_and_startup_503_fallback(self) -> None:
+    def test_14_provider_priority_groq_then_gemini_then_ollama(self) -> None:
         """Verify `auto` startup routing: Gemini (200) -> Groq (when Gemini 503) -> Ollama (when no API keys)."""
         def _resp(status: int, payload: dict) -> MagicMock:
             m = MagicMock()
@@ -347,21 +347,25 @@ class TestForgeAI(unittest.TestCase):
                 m.raise_for_status.side_effect = http_err
             return m
 
-        # Case 1: Gemini returns 200 -> picks Gemini first
-        with patch.dict(os.environ, {"LLM_API_KEYS": "k1,k2", "GROQ_API_KEY": "gsk_test"}, clear=True):
-            with patch("forge.llm.requests.post", return_value=_resp(200, {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})):
-                c = LLMClient(offline=False)
-                self.assertEqual(c.resolve_provider(), "gemini")
-                self.assertEqual(c.model, "gemini-3.8-flash")
+        groq_models = _resp(200, {"data": [{"id": "qwen/qwen3.8-27b"}, {"id": "openai/gpt-oss-20b"}, {"id": "openai/gpt-oss-120b"}]})
 
-        # Case 2: Gemini returns 503 at startup -> falls back cleanly at startup to Groq (openai_compatible)
-        with patch.dict(os.environ, {"LLM_API_KEYS": "k1", "GROQ_API_KEY": "gsk_test"}, clear=True):
-            with patch("forge.llm.requests.post", return_value=_resp(503, {"error": "overloaded"})):
-                with patch("forge.llm.requests.get", return_value=_resp(200, {"data": [{"id": "qwen/qwen3.8-27b"}, {"id": "openai/gpt-oss-20b"}]})):
+        # Case 1: Groq key present -> Groq is picked first, even when a Gemini key is also set.
+        # Generator = smallest configured open model; judge = a different model family.
+        with patch.dict(os.environ, {"LLM_API_KEYS": "k1,k2", "GROQ_API_KEY": "gsk_test"}, clear=True):
+            with patch("forge.llm.requests.get", return_value=groq_models):
+                with patch("forge.llm.requests.post", return_value=_resp(200, {})):
                     c = LLMClient(offline=False)
                     self.assertEqual(c.resolve_provider(), "openai_compatible")
-                    self.assertEqual(c.model, "qwen/qwen3.8-27b")
-                    self.assertEqual(c.judge_model, "openai/gpt-oss-20b")
+                    self.assertEqual(c.model, "openai/gpt-oss-20b")
+                    self.assertEqual(c.judge_model, "qwen/qwen3.8-27b")
+
+        # Case 2: Groq unreachable at startup -> falls back cleanly to the optional Gemini provider
+        with patch.dict(os.environ, {"LLM_API_KEYS": "k1", "GROQ_API_KEY": "gsk_test"}, clear=True):
+            with patch("forge.llm.requests.get", side_effect=requests.exceptions.ConnectionError("down")):
+                with patch("forge.llm.requests.post", return_value=_resp(200, {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})):
+                    c = LLMClient(offline=False)
+                    self.assertEqual(c.resolve_provider(), "gemini")
+                    self.assertEqual(c.model, "gemini-3.8-flash")
 
         # Case 3: No cloud keys, Ollama running -> falls back to Ollama
         with patch.dict(os.environ, {}, clear=True):
@@ -385,8 +389,10 @@ class TestForgeAI(unittest.TestCase):
 
         # Startup probe 200 with k1; mid-run call 1 hits 503 on k1 -> rotates to k2 and succeeds
         call_urls = []
+        call_keys = []
         def _post_side_effect(url, **kwargs):
             call_urls.append(url)
+            call_keys.append((kwargs.get("headers") or {}).get("x-goog-api-key"))
             if len(call_urls) == 1:
                 return _resp(200, {})
             if len(call_urls) == 2:
@@ -402,8 +408,10 @@ class TestForgeAI(unittest.TestCase):
                     c = LLMClient(config={"llm": {"network_retries": 2}}, offline=False)
                     out = c.generate(schema=QuestionList, prompt="Test", stage="test_rot")
                     self.assertEqual(out.questions, [])
-                    self.assertIn("key=key_one", call_urls[1])
-                    self.assertIn("key=key_two", call_urls[2])
+                    # Keys travel in the x-goog-api-key header, never in the URL
+                    self.assertTrue(all("key=" not in u for u in call_urls))
+                    self.assertEqual(call_keys[1], "key_one")
+                    self.assertEqual(call_keys[2], "key_two")
                     self.assertEqual(c.telemetry.total_tokens, 62)
 
         # Persistent 503 mid-run must raise LLMConnectionError rather than switching to Ollama or offline
@@ -520,6 +528,40 @@ class TestForgeAI(unittest.TestCase):
         self.assertEqual(summary["final_pass_rate"], 0.65)
         self.assertFalse(final_agent.retrieval.enable_query_rewrite)
         self.assertEqual(final_agent.retrieval.top_k, 6)
+
+    def test_20_api_keys_never_appear_in_error_messages(self) -> None:
+        """Keys from the environment, and anything shaped like a Groq/Gemini key, are redacted from errors."""
+        from forge.llm import redact_secrets
+
+        with patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000", "GEMINI_API_KEY": "my-gemini-secret-1"}, clear=True):
+            err = LLMConnectionError(
+                "HTTP 401 for https://x/models?key=my-gemini-secret-1 with Bearer gsk_FAKEtestvalue0000000 "
+                "and stray AIzaFAKEtestvalue00000000000000"
+            )
+            msg = str(err)
+            self.assertNotIn("gsk_FAKEtestvalue0000000", msg)
+            self.assertNotIn("my-gemini-secret-1", msg)
+            self.assertNotIn("AIzaFAKEtestvalue00000000000000", msg)
+            self.assertIn("***", msg)
+            self.assertEqual(redact_secrets("no secrets here"), "no secrets here")
+
+    def test_21_groq_judge_uses_a_different_family_and_quota_switch_keeps_roles(self) -> None:
+        """The judge must not share the generator's model family, and a used-up daily quota moves only that role."""
+        import forge.llm as llm_mod
+
+        c = LLMClient(config={"llm": {"groq": {
+            "generator_models": ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+            "judge_models": ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
+        }}}, offline=False)
+        c._groq_available = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+        c.model = "openai/gpt-oss-20b"
+        # gpt-oss-120b is listed first but is the same family as the generator, so qwen is chosen
+        self.assertEqual(c._pick_groq_judge(""), "qwen/qwen3.8-27b")
+        self.assertEqual(c._pick_groq_judge("openai/gpt-oss-120b"), "openai/gpt-oss-120b")
+
+        c.judge_model = "qwen/qwen3.8-27b"
+        with patch.object(llm_mod, "_EXHAUSTED_GROQ_MODELS", {"openai/gpt-oss-20b"}):
+            self.assertEqual(c._next_groq_model("openai/gpt-oss-20b", use_judge_model=False), "qwen/qwen3.8-27b")
 
 if __name__ == "__main__":
     unittest.main()

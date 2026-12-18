@@ -72,7 +72,7 @@ forgeai/
 |-- app.py                      # Streamlit Web UI (Factory Studio + Editable Human Checkpoint + Chat + Inspector + Regression)
 |-- README.md                   # Architecture diagram, failure modes, Ollama setup, benchmarks, and auto-synced scorecard table
 |-- forge/
-|   |-- llm.py                  # Ollama / OpenAI / Gemini client, strict --offline flag, 3x JSON repair, exact API token telemetry
+|   |-- llm.py                  # Groq (main) / Gemini (fallback) / Ollama client, key redaction, strict --offline flag, 3x JSON repair, exact API token telemetry
 |   |-- ingest.py               # PDF/CSV/TXT/MD parsers, soft-fail PDF skip, heading inference for heading-less docs, Hybrid BM25+Vector
 |   |-- schemas.py              # Pydantic contracts for every stage
 |   |-- intake.py               # Intake Interviewer (<= 5 questions, --interactive & --auto modes)
@@ -90,7 +90,7 @@ forgeai/
 |-- demo_data/                  # HR Policy, Modified HR (2027 Rev2), Ship-Spares, Human-Labeled Judge Benchmark
 |-- runs/                       # Complete committed artifacts for both demos, the groundability halt demo, and the regression "what broke" report
 `-- tests/
-    `-- test_forgeai.py         # 19 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
+    `-- test_forgeai.py         # 21 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
 ```
 
 ---
@@ -109,16 +109,23 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### B. Real Model Setup (Default Mode — Gemini, Groq/OpenAI, or Local Ollama)
-ForgeAI runs on a **real model by default** and stops with a clear `LLMConnectionError` if no model endpoint is reachable. In `auto` mode, startup routing probes **Gemini -> Groq/OpenAI -> Local Ollama** (locking one consistent provider per run, or override anytime with `--provider gemini|openai_compatible|ollama`).
+### B. Real Model Setup (Default Mode — Groq, with Optional Gemini or Local Ollama)
+ForgeAI runs on a **real model by default** and stops with a clear `LLMConnectionError` if no model endpoint is reachable. In `auto` mode, startup routing probes **Groq -> Gemini (optional fallback) -> Local Ollama**, locking one provider per run. You can override this with `--provider openai_compatible|gemini|ollama`.
 
-**Option 1: Cloud APIs (Fastest & Works Globally on Streamlit Cloud)**
+**Option 1: Groq (Main Provider, Open-Weight Models)**
+
+Put your key in a `.env` file in the project root (see `.env.example`). `.env` is git-ignored. On Streamlit Community Cloud, add the same key under the app's **Settings -> Secrets** instead:
 ```bash
-# Gemini API (supports comma-separated LLM_API_KEYS for automatic rotation on 429/503):
-export LLM_API_KEYS="key1,key2" # or GEMINI_API_KEY="..."
-# OR Groq / OpenAI-Compatible (hosts open-weight qwen/qwen3.8-27b + openai/gpt-oss-20b):
-export GROQ_API_KEY="gsk_..."
+GROQ_API_KEY=gsk_...
 ```
+| Role | Default Groq model | Why |
+| :--- | :--- | :--- |
+| Generator (intake, groundability, eval generation, agent, optimizer) | `openai/gpt-oss-20b` | Smallest open model on Groq's free tier (20B mixture-of-experts, about 3.6B active parameters). Groq retired `llama-3.1-8b-instant` for free and developer accounts in Aug 2026, so it is only the second choice. |
+| Judge | `qwen/qwen3.8-27b` | A different model family from the generator, which defends against self-preference bias. |
+
+Both lists live in `config.yaml` under `llm.groq` (override per run with `FORGE_MODEL` / `FORGE_JUDGE_MODEL`). If a model's daily token quota runs out mid-run, only that role moves to its next listed model, and the switch is logged.
+
+API keys are read only from environment variables, `.env` or Streamlit secrets. They are never written to `config.yaml`, and they are redacted from every error message. The optional Gemini fallback (`GEMINI_API_KEY` or comma-separated `LLM_API_KEYS`) sends its key in the `x-goog-api-key` header, never in the URL.
 
 **Option 2: Local Open Models via Ollama (Zero API Keys Required)**
 1. Install Ollama from [https://ollama.com/download](https://ollama.com/download) (or `winget install Ollama.Ollama` on Windows / `brew install ollama` on macOS).

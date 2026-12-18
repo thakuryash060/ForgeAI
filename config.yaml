@@ -2,15 +2,23 @@
 # All model names, endpoints, budgets, and thresholds are configurable here.
 
 llm:
-  # Supported providers: "auto", "gemini", "openai_compatible", "ollama", "offline_rule_engine"
-  # By default ("auto"), ForgeAI probes Gemini (LLM_API_KEYS / GEMINI_API_KEY), then Groq/OpenAI-compatible
-  # (GROQ_API_KEY / OPENAI_API_KEY), then local Ollama (http://localhost:11434). If no live model can be reached,
+  # Supported providers: "auto", "openai_compatible" (Groq), "gemini", "ollama", "offline_rule_engine"
+  # By default ("auto"), ForgeAI probes Groq (GROQ_API_KEY) first, then the optional Gemini fallback
+  # (GEMINI_API_KEY / LLM_API_KEYS), then local Ollama (http://localhost:11434). If no live model can be reached,
   # ForgeAI halts with a clear LLMConnectionError unless `--offline` is explicitly passed.
+  # API keys are read only from environment variables, `.env`, or Streamlit secrets - never from this file.
   provider: "auto"
   ollama_base_url: "http://localhost:11434"
   openai_base_url: "https://api.groq.com/openai/v1"
   
-  # Primary generator / agent model (small open model; use qwen2.5:7b-instruct on GPU or qwen2.5:1.5b-instruct on CPU laptops)
+  # Groq models (open-weight). The first available model in each list is used.
+  # Generator: smallest open model first. Judge: a different model family, to defend against self-preference bias.
+  # Override per run with FORGE_MODEL / FORGE_JUDGE_MODEL.
+  groq:
+    generator_models: ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"]
+    judge_models: ["qwen/qwen3.8-27b", "llama-3.1-8b-instant", "openai/gpt-oss-120b"]
+
+  # Local Ollama generator / agent model (small open model; use qwen2.5:7b-instruct on GPU or qwen2.5:1.5b-instruct on CPU laptops)
   model: "qwen2.5:1.5b-instruct"
   # Secondary judge model (different model family to defend against self-preference bias)
   judge_model: "llama3.2:1b"

@@ -530,9 +530,9 @@ def main() -> None:
     parser.add_argument("--no-tournament", action="store_true", help="Disable Prompt Tournament")
     parser.add_argument(
         "--provider",
-        choices=["auto", "gemini", "openai_compatible", "ollama"],
+        choices=["auto", "openai_compatible", "gemini", "ollama"],
         default=None,
-        help="Explicitly select LLM provider (default: auto = Gemini -> Groq/OpenAI -> Ollama)",
+        help="Explicitly select LLM provider (default: auto = Groq/OpenAI -> Gemini -> Ollama)",
     )
     parser.add_argument(
         "--offline",
