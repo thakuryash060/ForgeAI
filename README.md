@@ -175,6 +175,12 @@ See committed artifacts in [runs/hr_policy_regression/what_broke_report.md](runs
 streamlit run app.py
 ```
 
+### G. Deploy (Streamlit Community Cloud only)
+The hosted app runs on Streamlit Community Cloud straight from this repository. There is no Docker or container setup.
+1. On [share.streamlit.io](https://share.streamlit.io), create an app from this repo, branch `main`, main file `app.py`. Dependencies come from `requirements.txt`, and `.streamlit/config.toml` sets headless mode and the theme.
+2. Under the app's **Settings -> Secrets**, add `GROQ_API_KEY = "gsk_..."` (and optionally `GEMINI_API_KEY`).
+3. Every push to `main` redeploys the app.
+
 ---
 
 ## 4. Committed Runs Summary (Auto-Generated from `runs/*/scorecard.json`)
