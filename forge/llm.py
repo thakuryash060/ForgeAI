@@ -63,6 +63,12 @@ def redact_secrets(text: Any) -> str:
     return out
 
 
+def _is_daily_quota_error(err_body: str) -> bool:
+    """Groq 429 bodies name the exhausted daily limit: tokens per day (TPD) or requests per day (RPD)."""
+    body = err_body.lower()
+    return any(marker in body for marker in ("tokens per day", "(tpd)", "requests per day", "(rpd)"))
+
+
 def m_ok(model_id: str, responds: Optional[Callable[[str], bool]]) -> bool:
     return True if responds is None else responds(model_id)
 
@@ -242,7 +248,10 @@ class LLMClient:
         self._gemini_key_idx: int = 0
         groq_cfg = llm_cfg.get("groq", {}) or {}
         self.groq_generator_models: List[str] = list(
-            groq_cfg.get("generator_models", ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"])
+            groq_cfg.get(
+                "generator_models",
+                ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"],
+            )
         )
         self.groq_judge_models: List[str] = list(
             groq_cfg.get("judge_models", ["qwen/qwen3.8-27b", "llama-3.1-8b-instant", "openai/gpt-oss-120b"])
@@ -662,7 +671,7 @@ class LLMClient:
                     continue
 
                 is_transient = status_code in TRANSIENT_HTTP_CODES
-                if is_groq and status_code == 429 and ("tokens per day" in err_body.lower() or "(tpd)" in err_body.lower()):
+                if is_groq and status_code == 429 and _is_daily_quota_error(err_body):
                     # Daily quota used up for this model: move only this role (generator or judge) to its next
                     # configured model and record the switch in telemetry, instead of rotating models every call.
                     _EXHAUSTED_GROQ_MODELS.add(target_model)

@@ -564,6 +564,10 @@ class TestForgeAI(unittest.TestCase):
         with patch.object(llm_mod, "_EXHAUSTED_GROQ_MODELS", {"openai/gpt-oss-20b"}):
             self.assertEqual(c._next_groq_model("openai/gpt-oss-20b", use_judge_model=False), "qwen/qwen3.8-27b")
 
+        self.assertTrue(llm_mod._is_daily_quota_error("Rate limit reached for model on requests per day (RPD): Limit 100"))
+        self.assertTrue(llm_mod._is_daily_quota_error("Rate limit reached on tokens per day (TPD)"))
+        self.assertFalse(llm_mod._is_daily_quota_error("Rate limit reached on requests per minute (RPM)"))
+
     def test_22_small_json_slips_are_repaired_and_a_bad_agent_turn_does_not_crash_the_run(self) -> None:
         """A stray quote after a number is repaired; a turn that stays invalid becomes a failed turn, not a crash."""
         raw = '{"answer":"22 days","sources":["leave_and_time_off_policy.pdf"],"refused":false,"confidence":0.95"}'
