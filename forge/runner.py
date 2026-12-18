@@ -407,13 +407,26 @@ class GenericAgentRunner:
             f"- `confidence`: float between 0.0 and 1.0"
         )
 
-        draft = self.llm.generate(
-            schema=_AgentTurnDraft,
-            prompt=turn_prompt,
-            stage="agent_runner_turn",
-            temperature=self.agent_def.temperature,
-            fallback_fn=_fallback_turn,
-        )
+        format_error = False
+        try:
+            draft = self.llm.generate(
+                schema=_AgentTurnDraft,
+                prompt=turn_prompt,
+                stage="agent_runner_turn",
+                temperature=self.agent_def.temperature,
+                fallback_fn=_fallback_turn,
+            )
+        except ValueError as exc:
+            # The model kept returning malformed JSON after every repair retry. Record this turn as a failed,
+            # unanswered turn (the judge scores it as a failure) instead of crashing the whole factory run.
+            print(f"[Runner WARNING] Agent turn produced invalid JSON after all repair retries: {str(exc)[:160]}")
+            format_error = True
+            draft = _AgentTurnDraft(
+                answer="[FORMAT ERROR] The agent model returned invalid JSON for this question after all repair retries.",
+                sources=[],
+                refused=False,
+                confidence=0.0,
+            )
         valid_corpus_docs = {d.doc_name for d in self.corpus.profile.documents}
         raw_sources = [s.split("#")[0].strip() for s in draft.sources if s and s.strip()]
         normalized_sources: List[str] = []
@@ -438,7 +451,7 @@ class GenericAgentRunner:
 
         output = AgentOutputContract(
             answer=draft.answer,
-            sources=[] if draft.refused else (normalized_sources or ([retrieved[0][0].doc_name] if retrieved else [])),
+            sources=[] if (draft.refused or format_error) else (normalized_sources or ([retrieved[0][0].doc_name] if retrieved else [])),
             refused=draft.refused,
             confidence=draft.confidence,
             tool_calls=tool_records,

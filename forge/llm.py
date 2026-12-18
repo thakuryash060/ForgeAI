@@ -157,6 +157,25 @@ def load_prompt_template(prompt_name: str) -> str:
     return file_path.read_text(encoding="utf-8")
 
 
+def _repair_common_json_slips(candidate: str) -> str:
+    """
+    Fix small, unambiguous slips that small models make, only when the original text is not valid JSON
+    and the repaired text is: a stray quote after a number (`"confidence":0.95"}`) and trailing commas.
+    """
+    try:
+        json.loads(candidate)
+        return candidate
+    except Exception:
+        pass
+    repaired = re.sub(r'(:\s*-?\d+(?:\.\d+)?)"(\s*[,}\]])', r"\1\2", candidate)
+    repaired = re.sub(r",(\s*[}\]])", r"\1", repaired)
+    try:
+        json.loads(repaired)
+        return repaired
+    except Exception:
+        return candidate
+
+
 def extract_json_payload(raw_text: str) -> str:
     """Extract JSON object or array from potentially markdown-wrapped or thinking-tagged model output."""
     text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
@@ -167,6 +186,7 @@ def extract_json_payload(raw_text: str) -> str:
         end_obj = text.rfind("}")
         if start_obj != -1 and end_obj != -1 and end_obj > start_obj:
             candidate = text[start_obj : end_obj + 1]
+    candidate = _repair_common_json_slips(candidate)
     try:
         parsed = json.loads(candidate)
         if (
@@ -509,7 +529,8 @@ class LLMClient:
         net_retries_used = 0
         gemini_keys = self._get_gemini_keys() if provider == "gemini" else []
         is_groq = provider == "openai_compatible" and "groq.com" in self.openai_base_url.lower()
-        use_json_mode = not is_groq
+        # Groq supports JSON mode; if a model rejects it (400 json_validate_failed) it is turned off for that call below.
+        use_json_mode = True
         max_attempts = self.network_retries + 1 + (len(self.groq_generator_models) if is_groq else 0)
         for net_attempt in range(max_attempts):
             try:
