@@ -90,7 +90,7 @@ forgeai/
 |-- demo_data/                  # HR Policy, Modified HR (2027 Rev2), Ship-Spares, Human-Labeled Judge Benchmark
 |-- runs/                       # Complete committed artifacts for both demos, the groundability halt demo, and the regression "what broke" report
 `-- tests/
-    `-- test_forgeai.py         # 22 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
+    `-- test_forgeai.py         # 29 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
 ```
 
 ---
@@ -149,6 +149,13 @@ python -m forge.build --brief demo_data/hr_policy/brief.txt --docs demo_data/hr_
 # Or reproduce every demo and the regression report + auto-sync README table in one command:
 python -m forge.run_all_demos
 ```
+
+**Rate limits, daily quotas and resuming.** On a per-minute rate limit (HTTP 429 "try again in 10s"), ForgeAI waits exactly as long as the provider asks and retries, for up to `llm.rate_limit_wait_seconds` per call. If a model's daily quota runs out, that role switches to the next model in `llm.groq`. If every model is used up, the run stops with a clear `DAILY QUOTA USED UP` message. Every model response is saved under `.forge_cache/llm/<run>`, so after the quota resets, the same command with `--resume` replays the finished steps and only calls the model for the rest:
+```bash
+python -m forge.build --brief demo_data/hr_policy/brief.txt --docs demo_data/hr_policy/docs --out runs/hr_policy --auto --resume
+```
+
+**Budget and holdout.** `budget.max_wall_clock_seconds` covers the whole pipeline. A fix-loop iteration only starts if its expected time (the slowest evaluation pass so far) still fits, otherwise the loop stops early and the report says why. The report also shows how much time went to provider rate-limit waits. Fix-loop patches are kept or reverted on **train** cases only, and holdout cases are scored every iteration as an independent check that never drives a decision.
 
 ### D. Chat with Any Generated Agent (Including the Refusal Test)
 ```bash

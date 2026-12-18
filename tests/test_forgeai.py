@@ -661,5 +661,149 @@ class TestForgeAI(unittest.TestCase):
         holdout_ids = {c.id for c in ev.cases if c.split == "holdout"}
         self.assertTrue(all(e["tournament_cases_evaluated"] <= len(ev.cases) - len(holdout_ids) for e in summary))
 
+    @staticmethod
+    def _http(status: int, payload: dict) -> MagicMock:
+        m = MagicMock()
+        m.status_code = status
+        m.headers = {}
+        m.text = json.dumps(payload)
+        m.json.return_value = payload
+        if status >= 400:
+            m.raise_for_status.side_effect = requests.exceptions.HTTPError(f"HTTP {status}", response=m)
+        else:
+            m.raise_for_status = MagicMock()
+        return m
+
+    def _groq_client(self, extra_cfg: Optional[dict] = None) -> LLMClient:
+        cfg = {"llm": {"network_retries": 1, "groq": {"generator_models": ["openai/gpt-oss-20b"], "judge_models": ["qwen/qwen3.8-27b"]}}}
+        if extra_cfg:
+            cfg["llm"].update(extra_cfg)
+        return LLMClient(config=cfg, offline=False)
+
+    def test_24_per_minute_429_waits_as_long_as_groq_asks(self) -> None:
+        """A per-minute (ITPM) 429 waits the full time Groq asks for (no 18s cap) and retries past network_retries."""
+        itpm = self._http(429, {"error": {"message": "Rate limit reached for model qwen/qwen3.8-27b on input tokens per minute (ITPM): Limit 7000. Please try again in 45.2s."}})
+        ok = self._http(200, {"choices": [{"message": {"content": '{"questions": []}'}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
+        calls = []
+
+        def _post(url, **kwargs):
+            if kwargs["json"].get("max_tokens") == 5:
+                return self._http(200, {})
+            calls.append(kwargs["json"]["model"])
+            return itpm if len(calls) <= 4 else ok
+
+        models = self._http(200, {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]})
+        with patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000"}, clear=True), \
+                patch("forge.llm.requests.get", return_value=models), \
+                patch("forge.llm.requests.post", side_effect=_post), \
+                patch("forge.llm.time.sleep") as fake_sleep:
+            c = self._groq_client()
+            out = c.generate(schema=QuestionList, prompt="Return JSON", stage="itpm", use_judge_model=True)
+        self.assertEqual(out.questions, [])
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(fake_sleep.call_count, 4)
+        self.assertAlmostEqual(fake_sleep.call_args_list[0].args[0], 46.2, places=3)
+        self.assertAlmostEqual(c.telemetry.rate_limit_wait_seconds, 4 * 46.2, places=3)
+
+    def test_25_daily_quota_exhaustion_is_reported_clearly(self) -> None:
+        """When every model for a role has used its daily quota, the run stops with a clear, resumable message."""
+        import forge.llm as llm_mod
+        from forge.llm import LLMQuotaExhaustedError
+
+        rpd = self._http(429, {"error": {"message": "Rate limit reached for model openai/gpt-oss-20b on requests per day (RPD): Limit 100, Used 100. Please try again in 14m2.5s."}})
+
+        def _post(url, **kwargs):
+            return self._http(200, {}) if kwargs["json"].get("max_tokens") == 5 else rpd
+
+        models = self._http(200, {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]})
+        with patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000"}, clear=True), \
+                patch.object(llm_mod, "_EXHAUSTED_GROQ_MODELS", set()), \
+                patch("forge.llm.requests.get", return_value=models), \
+                patch("forge.llm.requests.post", side_effect=_post), \
+                patch("forge.llm.time.sleep"):
+            c = self._groq_client()
+            with self.assertRaises(LLMQuotaExhaustedError) as ctx:
+                c.generate(schema=QuestionList, prompt="Return JSON", stage="rpd")
+        msg = str(ctx.exception)
+        self.assertIn("DAILY QUOTA USED UP", msg)
+        self.assertIn("14m2.5s", msg)
+        self.assertIn("--resume", msg)
+        self.assertNotIn("gsk_FAKEtestvalue0000000", msg)
+
+    def test_26_resume_replays_saved_responses_without_calling_the_model(self) -> None:
+        """A run's responses are saved; `--resume` replays them, so an interrupted run continues where it stopped."""
+        ok = self._http(200, {"choices": [{"message": {"content": '{"questions": []}'}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
+        models = self._http(200, {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]})
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000"}, clear=True), \
+                patch("forge.llm.requests.get", return_value=models):
+            with patch("forge.llm.requests.post", return_value=ok):
+                first = self._groq_client()
+                first.enable_response_cache(Path(tmp), resume=False)
+                first.generate(schema=QuestionList, prompt="Same prompt", stage="intake")
+            live_calls = []
+
+            def _post(url, **kwargs):
+                if kwargs["json"].get("max_tokens") != 5:
+                    live_calls.append(kwargs["json"]["model"])
+                return ok
+
+            with patch("forge.llm.requests.post", side_effect=_post):
+                resumed = self._groq_client()
+                resumed.enable_response_cache(Path(tmp), resume=True)
+                out = resumed.generate(schema=QuestionList, prompt="Same prompt", stage="intake")
+                resumed.generate(schema=QuestionList, prompt="A new prompt", stage="intake")
+        self.assertEqual(out.questions, [])
+        self.assertEqual(resumed.telemetry.cached_calls, 1)
+        self.assertEqual(len(live_calls), 1)  # only the unfinished (new) call reached the model
+
+    def test_27_patches_are_chosen_on_train_only_and_budget_stops_iterations(self) -> None:
+        """A patch that only helps holdout cases is reverted; an iteration that cannot fit the time budget is not started."""
+        import forge.optimizer as opt
+        from forge.schemas import FailureDiagnosis
+
+        agent = AgentDef.model_validate_json(
+            (self.root / "runs" / "ship_spares" / "agent_definition_v1.json").read_text(encoding="utf-8")
+        )
+
+        def metrics(train: float, holdout: float) -> dict:
+            return {
+                "overall_pass_rate": round(0.8 * train + 0.2 * holdout, 4), "train_pass_rate": train,
+                "train_avg_score": train, "holdout_pass_rate": holdout, "avg_score": 0.5,
+                "by_type_pass_rate": {}, "failure_counts": {}, "all_failures": [],
+            }
+
+        failure = FailureDiagnosis(case_id="case_01", category="retrieval_miss", signal="s", remediation_hint="h")
+        patch_obj = Patch(iteration=1, dominant_category="retrieval_miss", target_field="retrieval.top_k",
+                          old_value=agent.retrieval.top_k, new_value=agent.retrieval.top_k + 2, rationale="t")
+        # Iteration 1 raises holdout 0.25 -> 1.0 (overall goes UP) but lowers train 0.5 -> 0.4: must be reverted.
+        evals = iter([([], metrics(0.50, 0.25)), ([], metrics(0.40, 1.00))])
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(opt, "evaluate_agent_on_evalset", side_effect=lambda *a, **k: next(evals)), \
+                patch.object(opt, "diagnose_iteration_failures", return_value=([failure], {"retrieval_miss": 1})), \
+                patch.object(opt, "propose_targeted_patch", return_value=patch_obj):
+            _, records, summary = opt.run_critic_optimizer_loop(
+                initial_agent=agent, eval_set=MagicMock(), corpus=MagicMock(), llm=self.llm, run_dir=Path(tmp),
+                max_iterations=1,
+            )
+        self.assertTrue(records[1].reverted)
+        self.assertIn("TRAIN pass rate", records[1].revert_reason)
+        self.assertEqual(summary["patch_selection_split"], "train")
+
+        # Budget: the pipeline already used 100s of a 120s budget and an evaluation pass takes ~30s -> no iteration 1.
+        clock = iter([1000.0, 1000.0, 1030.0] + [1030.0] * 20)
+        evals = iter([([], metrics(0.50, 0.25))])
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(opt.time, "perf_counter", side_effect=lambda: next(clock)), \
+                patch.object(opt, "evaluate_agent_on_evalset", side_effect=lambda *a, **k: next(evals)), \
+                patch.object(opt, "propose_targeted_patch") as never_called:
+            _, records, summary = opt.run_critic_optimizer_loop(
+                initial_agent=agent, eval_set=MagicMock(), corpus=MagicMock(), llm=self.llm, run_dir=Path(tmp),
+                max_iterations=3, max_wall_clock_seconds=120.0, pipeline_start=900.0,
+            )
+        self.assertEqual(len(records), 1)
+        self.assertIn("Wall-Clock Budget Enforced", summary["early_stop_reason"])
+        never_called.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

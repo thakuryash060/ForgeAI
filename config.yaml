@@ -31,6 +31,7 @@ llm:
   max_retries: 3
   network_retries: 4
   timeout_seconds: 180
+  rate_limit_wait_seconds: 300 # per call: wait out per-minute 429s (RPM/TPM/ITPM) as long as the provider asks, up to this total
 
 ingestion:
   default_chunk_size: 600
@@ -65,5 +66,7 @@ optimizer:
 
 budget:
   max_tokens_per_run: 500000
-  max_wall_clock_seconds: 600
+  # Whole-pipeline wall-clock budget. Free-tier Groq rate limits add waiting time, so 30 minutes is allowed;
+  # a fix-loop iteration is only started if it is expected to finish inside this budget.
+  max_wall_clock_seconds: 1800
   min_score_delta_to_continue: 0.01

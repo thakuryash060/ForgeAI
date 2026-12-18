@@ -145,6 +145,11 @@ def main() -> None:
         action="store_true",
         help="Explicitly run with the offline rule-based engine (default requires a live model)",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue interrupted runs (e.g. after a daily quota stop) by replaying saved model responses",
+    )
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -167,6 +172,7 @@ def main() -> None:
         human_baseline_def=human_baseline,
         offline=args.offline,
         provider=args.provider,
+        resume=args.resume,
     )
 
     # 2. Stretch Goal 5 Committed Demo: Regression Mode on Modified HR Policy Docs
@@ -201,6 +207,7 @@ def main() -> None:
         enable_tournament=True,
         offline=args.offline,
         provider=args.provider,
+        resume=args.resume,
     )
 
     # 4. Phase 3 Mini-Demo: Deliberately Ungroundable Brief (Groundability Guard Halt)
@@ -216,6 +223,7 @@ def main() -> None:
         agent_name="ungroundable_bot",
         offline=args.offline,
         provider=args.provider,
+        resume=args.resume,
     )
 
     sync_readme_from_scorecards(root)

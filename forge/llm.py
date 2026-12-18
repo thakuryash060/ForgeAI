@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -69,6 +70,31 @@ def _is_daily_quota_error(err_body: str) -> bool:
     return any(marker in body for marker in ("tokens per day", "(tpd)", "requests per day", "(rpd)"))
 
 
+def _rate_limit_wait_seconds(err_body: str, response: Any = None, max_single_wait: float = 120.0) -> Optional[float]:
+    """Seconds the provider asks us to wait ('try again in 10.03s', 'try again in 1m2.5s', Retry-After header)."""
+    m = re.search(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(\d+(?:\.\d+)?)s", err_body, flags=re.IGNORECASE)
+    if m:
+        secs = float(m.group(1) or 0) * 3600.0 + float(m.group(2) or 0) * 60.0 + float(m.group(3))
+        return min(max_single_wait, secs + 1.0)
+    headers = getattr(response, "headers", None) or {}
+    try:
+        raw = headers.get("Retry-After") or headers.get("retry-after")
+    except Exception:
+        raw = None
+    if raw:
+        m_sec = re.match(r"^\s*(\d+(?:\.\d+)?)", str(raw))
+        if m_sec:
+            return min(max_single_wait, float(m_sec.group(1)) + 1.0)
+    if re.search(r"per minute|\((?:rpm|tpm|itpm|otpm)\)", err_body, flags=re.IGNORECASE):
+        return 20.0
+    return None
+
+
+def _quota_reset_hint(err_body: str) -> str:
+    m = re.search(r"try again in\s+([0-9hms\.\s]+s)", err_body, flags=re.IGNORECASE)
+    return f"Groq says the quota resets in about {m.group(1).strip()}." if m else "Daily quotas reset about 24 hours after the first request."
+
+
 def m_ok(model_id: str, responds: Optional[Callable[[str], bool]]) -> bool:
     return True if responds is None else responds(model_id)
 
@@ -90,6 +116,11 @@ class LLMConnectionError(RuntimeError):
         super().__init__(redact_secrets(message))
 
 
+class LLMQuotaExhaustedError(LLMConnectionError):
+    """Raised when every configured model for a role has used up its provider DAILY quota (TPD / RPD).
+    Waiting a few seconds cannot fix this; the run stops with a clear message and can be resumed with `--resume`."""
+
+
 class LLMTelemetry(BaseModel):
     """Tracks cumulative tokens, latency, retries, and repair events across a ForgeAI run."""
     total_calls: int = 0
@@ -105,6 +136,8 @@ class LLMTelemetry(BaseModel):
     active_model: str = "unknown"
     active_judge_model: str = "unknown"
     offline_mode: bool = False
+    rate_limit_wait_seconds: float = 0.0
+    cached_calls: int = 0
     call_log: List[Dict[str, Any]] = []
 
     def record_call(
@@ -124,6 +157,8 @@ class LLMTelemetry(BaseModel):
         self.total_tokens += prompt_tokens + completion_tokens
         if token_source == "api_usage":
             self.exact_api_token_calls += 1
+        elif token_source == "resume_cache":
+            self.cached_calls += 1
         else:
             self.estimated_token_calls += 1
         self.total_latency_ms += latency_ms
@@ -243,6 +278,12 @@ class LLMClient:
         self.max_retries = int(llm_cfg.get("max_retries", 3))
         self.network_retries = int(llm_cfg.get("network_retries", 4))
         self.timeout = int(llm_cfg.get("timeout_seconds", 180))
+        # Total seconds one call may spend waiting out per-minute rate limits (as long as the provider asks) before stopping.
+        self.rate_limit_wait_budget = float(llm_cfg.get("rate_limit_wait_seconds", 300))
+        # Resume support: every successful structured response is stored here; with `resume_from_cache=True`
+        # a re-run replays stored responses instead of calling the model again (set by `forge.build --resume`).
+        self.response_cache_dir: Optional[Path] = None
+        self.resume_from_cache: bool = False
         self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
         self._gemini_key_idx: int = 0
@@ -541,7 +582,12 @@ class LLMClient:
         # Groq supports JSON mode; if a model rejects it (400 json_validate_failed) it is turned off for that call below.
         use_json_mode = True
         max_attempts = self.network_retries + 1 + (len(self.groq_generator_models) if is_groq else 0)
-        for net_attempt in range(max_attempts):
+        # Per-minute rate limits (429 "try again in Ns") are waited out for exactly as long as the provider asks.
+        # These waits do not use up `max_attempts`; they are bounded by `rate_limit_wait_budget` seconds per call.
+        rate_wait_total = 0.0
+        net_attempt = -1
+        while net_attempt < max_attempts - 1:
+            net_attempt += 1
             try:
                 if provider == "ollama":
                     url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
@@ -688,6 +734,22 @@ class LLMClient:
                         net_retries_used += 1
                         self.telemetry.network_retries += 1
                         continue
+                    raise LLMQuotaExhaustedError(
+                        f"DAILY QUOTA USED UP: every configured Groq {'judge' if use_judge_model else 'generator'} model "
+                        f"({sorted(_EXHAUSTED_GROQ_MODELS)}) has hit its daily token/request limit. "
+                        f"{_quota_reset_hint(err_body)} Nothing is lost: re-run the same command with `--resume` after "
+                        "the reset and every finished step is replayed from the cache instead of calling the model again."
+                    ) from exc
+                if status_code == 429:
+                    wait_s = _rate_limit_wait_seconds(err_body, exc.response)
+                    if wait_s is not None and rate_wait_total + wait_s <= self.rate_limit_wait_budget:
+                        print(f"[LLMClient] {target_model} per-minute rate limit; waiting {wait_s:.0f}s as the provider asks, then retrying.")
+                        time.sleep(wait_s)
+                        rate_wait_total += wait_s
+                        self.telemetry.rate_limit_wait_seconds += wait_s
+                        self.telemetry.network_retries += 1
+                        net_attempt -= 1  # waiting out a per-minute window is not a failed attempt
+                        continue
                 if provider == "gemini" and len(gemini_keys) > 1 and (is_transient or status_code in {401, 403}):
                     self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)
                 if not is_transient or net_attempt >= max_attempts - 1:
@@ -699,15 +761,9 @@ class LLMClient:
                 net_retries_used += 1
                 self.telemetry.network_retries += 1
                 delay = min(12.0, (2 ** min(net_attempt, 3)) * 1.5 + random.uniform(0.3, 0.8))
-                m_body_wait = re.search(r"try again in\s+(\d+(?:\.\d+)?)s", err_body, flags=re.IGNORECASE)
-                if m_body_wait:
-                    delay = min(18.0, float(m_body_wait.group(1)) + 1.0)
-                elif exc.response is not None:
-                    retry_after = exc.response.headers.get("Retry-After") or exc.response.headers.get("x-ratelimit-reset-tokens")
-                    if retry_after:
-                        m_sec = re.match(r"^\s*(\d+(?:\.\d+)?)", str(retry_after))
-                        if m_sec:
-                            delay = min(18.0, float(m_sec.group(1)) + 1.0)
+                asked = _rate_limit_wait_seconds(err_body, exc.response)
+                if asked is not None:
+                    delay = asked  # honour the provider's requested wait (no artificial cap below it)
                 time.sleep(delay)
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
                 last_exc = exc
@@ -724,6 +780,31 @@ class LLMClient:
                 time.sleep(min(6.0, (2 ** min(net_attempt, 3)) * 1.0 + random.uniform(0.2, 0.5)))
 
         raise LLMConnectionError(f"LLM provider '{provider}' unreachable: {last_exc}")
+
+    def enable_response_cache(self, cache_dir: Path, resume: bool) -> None:
+        """Store every validated response under `cache_dir`. With `resume=True`, replay stored responses first;
+        without it, start from an empty cache so a later `--resume` replays exactly this run."""
+        cache_dir = Path(cache_dir)
+        if not resume and cache_dir.exists():
+            for old in cache_dir.glob("*.json"):
+                try:
+                    old.unlink()
+                except Exception:
+                    pass
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        self.response_cache_dir = cache_dir
+        self.resume_from_cache = resume
+
+    def _cache_path(
+        self, schema: Type[BaseModel], prompt: str, stage: str, use_judge_model: bool, temperature: Optional[float]
+    ) -> Optional[Path]:
+        if self.response_cache_dir is None:
+            return None
+        key = json.dumps(
+            [schema.__name__, stage, "judge" if use_judge_model else "generator", temperature, prompt],
+            ensure_ascii=False,
+        )
+        return self.response_cache_dir / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".json")
 
     def generate(
         self,
@@ -765,6 +846,22 @@ class LLMClient:
             )
             return result
 
+        cache_path = self._cache_path(schema, prompt, stage, use_judge_model, temperature)
+        if cache_path is not None and self.resume_from_cache and cache_path.exists():
+            try:
+                cached_obj = schema.model_validate_json(cache_path.read_text(encoding="utf-8"))
+                self.telemetry.record_call(
+                    stage=stage,
+                    model=f"{target_model} (replayed from resume cache)",
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    latency_ms=0.0,
+                    token_source="resume_cache",
+                )
+                return cached_obj
+            except Exception:
+                pass  # unreadable cache entry: fall through to a live call
+
         current_prompt = prompt
         last_error: Optional[str] = None
         retries_used = 0
@@ -790,6 +887,12 @@ class LLMClient:
                     acc_completion_tokens += max(1, len(cleaned_json) // 4)
 
                 parsed_obj = schema.model_validate_json(cleaned_json)
+                if cache_path is not None:
+                    try:
+                        cache_path.parent.mkdir(parents=True, exist_ok=True)
+                        cache_path.write_text(parsed_obj.model_dump_json(), encoding="utf-8")
+                    except Exception:
+                        pass
                 elapsed_ms = (time.perf_counter() - start_time) * 1000.0
                 self.telemetry.record_call(
                     stage=stage,
