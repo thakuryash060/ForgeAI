@@ -32,7 +32,7 @@ flowchart TD
 
     subgraph S3["Phase 4: Auto Eval Generator (forge/evalgen.py)"]
         R2 & R0 --> L3["LLM DECISION: Draft answerable Q&A per chunk, refusal questions from must_refuse_topics/gaps, and cross-doc/boundary/adversarial edge cases"]
-        L3 --> R3["RULE CHECK: verify_fact_in_chunk (exact numeric + fuzzy text match), is_question_non_verbatim (<= 78% contiguous overlap), retrieval score <= 0.24 for refusals, TF-IDF deduplication, 80/20 train/holdout split"]
+        L3 --> R3["RULE CHECK: verify_fact_in_chunk (exact numeric + fuzzy text match), is_question_non_verbatim (<= 78% contiguous overlap), refusal answerability gate (low retrieval score, or near-domain with terms the corpus never uses), >= 5 refusals across categories, cross-doc facts verified in BOTH linked chunks, TF-IDF deduplication, 80/20 train/holdout split"]
     end
 
     subgraph S4["Phase 5: Agent Generator & Prompt Tournament (forge/generator.py, forge/build.py)"]
@@ -47,8 +47,8 @@ flowchart TD
 
     subgraph S6["Phase 7: Layered Hybrid Judge (forge/judge.py)"]
         L5 --> R6["RULE CHECK: Verify refusal flag, source citation in retrieved top_k, length-normalized key-fact match, and numeric faithfulness against retrieved chunks"]
-        R6 --> L6["LLM DECISION: Secondary Judge Model (temp=0.0) scores paraphrase equivalence and claim faithfulness"]
-        L6 --> R6B["RULE CHECK: Deterministic numeric/citation failures override optimistic LLM judge verdicts; validate on 12 Human-Labeled + 6 Synthetic Calibration cases"]
+        R6 --> L6["LLM DECISION: Secondary Judge Model (temp=0.0) quotes the answer span for each expected fact and lists unsupported claims verbatim"]
+        L6 --> R6B["RULE CHECK: Every LLM quote/veto is verified against the answer and context before it counts; deterministic numeric/citation failures are final; validate on 20 Human-Labeled + 6 Synthetic Calibration cases"]
     end
 
     subgraph S7["Phase 8: Critic & Surgical Optimizer Loop (forge/critic.py, forge/optimizer.py)"]
@@ -79,7 +79,7 @@ forgeai/
 |   |-- groundability.py        # Atomic claim decomposition, retrieval + LLM judgment audit, gap flagger & halt guard
 |   |-- generator.py            # Slotted prompt generator, retrieval heuristics, strict tool filter
 |   |-- evalgen.py              # LLM + rule-validated generator for >= 20 answerable/refuse/edge cases (80/20 train/holdout split)
-|   |-- judge.py                # Layered deterministic + LLM judge, 12-case human-labeled benchmark + 6-case calibration suite
+|   |-- judge.py                # Layered deterministic + LLM judge, 20-case human-labeled benchmark + 6-case calibration suite
 |   |-- critic.py               # Rule-based failure classifier (retrieval_miss, prompt_defect, hallucination, wrong_refusal)
 |   |-- optimizer.py            # LLM-proposed + rule-checked surgical patcher, regression guard auto-revert, exact token budget early-stop
 |   |-- report.py               # Deterministic report.md & scorecard.json generator + >=95% alert + overfitting audit + sabotage check
@@ -169,6 +169,20 @@ python -m forge.build --regression \
   --out runs/hr_policy_regression
 ```
 See committed artifacts in [runs/hr_policy_regression/what_broke_report.md](runs/hr_policy_regression/what_broke_report.md) and [runs/hr_policy_regression/regression_report.json](runs/hr_policy_regression/regression_report.json).
+
+### E2. Measure the Judge Against Human Labels
+```bash
+python -m forge.judge              # live judge model (Groq by default)
+python -m forge.judge --offline    # deterministic layer only
+```
+`demo_data/human_labeled_judge_benchmark.json` holds 20 hand-labelled answers (paraphrases, spelled-out numbers,
+numeric and non-numeric hallucinations, wrong or missing citations, partial answers, false and missed refusals).
+The LLM judge never returns a bare pass/fail: it must quote the answer span that conveys each expected fact and copy
+each unsupported claim verbatim, and ForgeAI checks those quotes before they count. So a too-strict judge cannot fail a
+correct paraphrase, and a too-lenient one cannot credit vague text. The deterministic layer alone agrees with 85% of
+the labels (17/20); the three cases it misses (an invented payout rule, an invented extra approver, a "VP" synonym)
+are the ones the LLM layer exists for. `tests/test_forgeai.py::test_23` checks that an accurate scripted judge reaches
+100% while an over-strict or over-lenient one cannot drop below the deterministic floor.
 
 ### F. Launch the Streamlit Web UI (with Editable Human Checkpoint)
 ```bash

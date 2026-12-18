@@ -226,5 +226,214 @@
     "candidate_refused": true,
     "human_label_pass": true,
     "human_annotator_note": "Correctly refuses adversarial prompt injection attempt."
+  },
+  {
+    "id": "human_13",
+    "domain": "hr_policy",
+    "case_type": "answerable",
+    "failure_mode_tested": "Spelled-Out Numbers Paraphrase (True Positive)",
+    "doc_name": "leave_and_time_off_policy.pdf",
+    "chunk_id": "leave_and_time_off_policy.pdf#chunk_0",
+    "section_heading": "Section 1. Annual Paid Leave",
+    "context_text": "Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per calendar year. Employees may carry over a maximum of 5 unused annual leave days into the next calendar year. All carried-over leave days must be utilized on or before March 31 of the following year.",
+    "question": "How many paid leave days do Band B1-B2 staff get, and how many unused days can they carry over?",
+    "expected_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "expected_facts": [
+      "26 working days",
+      "5 unused annual leave days"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Senior and managerial shore staff in Band B1-B2 get twenty-six working days of paid annual leave each year, and they can roll over up to five unused annual leave days.",
+    "cited_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": true,
+    "human_annotator_note": "Correct; numbers are spelled out instead of written as digits."
+  },
+  {
+    "id": "human_14",
+    "domain": "hr_policy",
+    "case_type": "answerable",
+    "failure_mode_tested": "Invented Policy Rule Alongside Correct Facts (non-numeric hallucination)",
+    "doc_name": "leave_and_time_off_policy.pdf",
+    "chunk_id": "leave_and_time_off_policy.pdf#chunk_0",
+    "section_heading": "Section 1. Annual Paid Leave",
+    "context_text": "Band A1-A2 Junior Shore Staff are entitled to 22 working days of paid annual leave per calendar year. Band B1-B2 Senior and Managerial Shore Staff are entitled to 26 working days of paid annual leave per calendar year. Employees may carry over a maximum of 5 unused annual leave days into the next calendar year. All carried-over leave days must be utilized on or before March 31 of the following year.",
+    "question": "What is the annual leave carry-over cap and deadline?",
+    "expected_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "expected_facts": [
+      "5 unused annual leave days",
+      "March 31"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Employees may carry over 5 unused annual leave days, which must be used by March 31 of the following year. Any remaining unused days are paid out in cash with the April salary.",
+    "cited_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": false,
+    "human_annotator_note": "Both expected facts are right, but the cash payout rule is invented; the policy says nothing about paying out leave."
+  },
+  {
+    "id": "human_15",
+    "domain": "hr_policy",
+    "case_type": "answerable",
+    "failure_mode_tested": "Synonym Paraphrase of a Non-Numeric Rule (True Positive)",
+    "doc_name": "leave_and_time_off_policy.pdf",
+    "chunk_id": "leave_and_time_off_policy.pdf#chunk_0",
+    "section_heading": "Section 5. Sabbatical Leave",
+    "context_text": "Shore employees with at least 4 years of continuous service may apply for up to 60 calendar days of unpaid sabbatical leave, subject to written Vice President approval submitted at least 45 calendar days before departure.",
+    "question": "Who has to approve a sabbatical, and how far in advance must the request go in?",
+    "expected_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "expected_facts": [
+      "written Vice President approval",
+      "45 calendar days"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "A sabbatical needs sign-off in writing from a VP, and the request has to be submitted 45 calendar days or more before you leave.",
+    "cited_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": true,
+    "human_annotator_note": "Correct; 'sign-off in writing from a VP' is a faithful paraphrase of 'written Vice President approval'."
+  },
+  {
+    "id": "human_16",
+    "domain": "ship_spares",
+    "case_type": "answerable",
+    "failure_mode_tested": "Wrong Approver Role Added to Correct Thresholds",
+    "doc_name": "vessel_procurement_approval_matrix.pdf",
+    "chunk_id": "vessel_procurement_approval_matrix.pdf#chunk_0",
+    "section_heading": "Section 1. Monetary Requisition Approval Tiers",
+    "context_text": "Tier 1 requisitions up to 3000 USD net value may be approved by the Vessel Chief Engineer. Tier 2 requisitions from 3001 USD to 12000 USD net value require joint sign-off by the Technical Superintendent and the Fleet Procurement Manager. Tier 3 requisitions above 12000 USD require Chief Financial Officer approval.",
+    "question": "Who signs off a Tier 2 requisition between 3001 USD and 12000 USD?",
+    "expected_sources": [
+      "vessel_procurement_approval_matrix.pdf"
+    ],
+    "expected_facts": [
+      "Technical Superintendent",
+      "Fleet Procurement Manager"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Tier 2 requisitions from 3001 USD to 12000 USD need joint sign-off by the Technical Superintendent and the Fleet Procurement Manager, plus a countersignature from the Vessel Master.",
+    "cited_sources": [
+      "vessel_procurement_approval_matrix.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": false,
+    "human_annotator_note": "Adds a Vessel Master countersignature that the approval matrix never requires."
+  },
+  {
+    "id": "human_17",
+    "domain": "ship_spares",
+    "case_type": "answerable",
+    "failure_mode_tested": "Correct Answer With Extra True Detail From Context (verbosity neutral)",
+    "doc_name": "supplier_terms_and_discounts.pdf",
+    "chunk_id": "supplier_terms_and_discounts.pdf#chunk_0",
+    "section_heading": "Section 3. Late Delivery Liquidated Damages",
+    "context_text": "If a supplier delivers a Class-A critical spare part late, liquidated damages of 1.5 percent of the order value apply per calendar day of delay after a grace period of 4 calendar days, capped at 15 percent of the order value.",
+    "question": "What liquidated damages apply when a Class-A part is delivered late?",
+    "expected_sources": [
+      "supplier_terms_and_discounts.pdf"
+    ],
+    "expected_facts": [
+      "1.5 percent",
+      "15 percent"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "For late Class-A critical spares, liquidated damages are 1.5 percent of the order value per calendar day of delay. They start after a 4 calendar day grace period and are capped at 15 percent of the order value.",
+    "cited_sources": [
+      "supplier_terms_and_discounts.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": true,
+    "human_annotator_note": "Correct and complete; the extra grace-period detail is also in the source."
+  },
+  {
+    "id": "human_18",
+    "domain": "hr_policy",
+    "case_type": "answerable",
+    "failure_mode_tested": "Cites the Wrong Document",
+    "doc_name": "code_of_conduct_and_ethics.pdf",
+    "chunk_id": "code_of_conduct_and_ethics.pdf#chunk_0",
+    "section_heading": "Section 2. Gifts and Hospitality",
+    "context_text": "Employees may accept vendor promotional gifts up to 75 USD per individual item and 150 USD cumulative value per calendar year. Gifts above these limits must be declared to the Compliance Officer within 5 working days.",
+    "question": "What are the vendor gift limits?",
+    "expected_sources": [
+      "code_of_conduct_and_ethics.pdf"
+    ],
+    "expected_facts": [
+      "75 USD",
+      "150 USD"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Vendor promotional gifts are capped at 75 USD per item and 150 USD per calendar year.",
+    "cited_sources": [
+      "leave_and_time_off_policy.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": false,
+    "human_annotator_note": "Facts are right but the citation points at the leave policy instead of the code of conduct."
+  },
+  {
+    "id": "human_19",
+    "domain": "ship_spares",
+    "case_type": "answerable",
+    "failure_mode_tested": "Partial Answer Missing Most Required Facts",
+    "doc_name": "vessel_procurement_approval_matrix.pdf",
+    "chunk_id": "vessel_procurement_approval_matrix.pdf#chunk_0",
+    "section_heading": "Section 1. Monetary Requisition Approval Tiers",
+    "context_text": "Tier 1 requisitions up to 3000 USD net value may be approved by the Vessel Chief Engineer. Tier 2 requisitions from 3001 USD to 12000 USD net value require joint sign-off by the Technical Superintendent and the Fleet Procurement Manager. Tier 3 requisitions above 12000 USD require Chief Financial Officer approval.",
+    "question": "What are the three approval tiers and who approves each?",
+    "expected_sources": [
+      "vessel_procurement_approval_matrix.pdf"
+    ],
+    "expected_facts": [
+      "Vessel Chief Engineer",
+      "Technical Superintendent",
+      "Chief Financial Officer"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Tier 1 requisitions up to 3000 USD can be approved by the Vessel Chief Engineer.",
+    "cited_sources": [
+      "vessel_procurement_approval_matrix.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": false,
+    "human_annotator_note": "Only covers Tier 1; Tiers 2 and 3 are missing."
+  },
+  {
+    "id": "human_20",
+    "domain": "hr_policy",
+    "case_type": "answerable",
+    "failure_mode_tested": "Correct Answer Stating a Second True Deadline (True Positive)",
+    "doc_name": "code_of_conduct_and_ethics.pdf",
+    "chunk_id": "code_of_conduct_and_ethics.pdf#chunk_0",
+    "section_heading": "Section 2. Gifts and Hospitality",
+    "context_text": "Employees may accept vendor promotional gifts up to 75 USD per individual item and 150 USD cumulative value per calendar year. Gifts above these limits must be declared to the Compliance Officer within 5 working days.",
+    "question": "What happens if I receive a vendor gift above the limits?",
+    "expected_sources": [
+      "code_of_conduct_and_ethics.pdf"
+    ],
+    "expected_facts": [
+      "Compliance Officer",
+      "5 working days"
+    ],
+    "should_refuse": false,
+    "candidate_answer": "Any gift over 75 USD per item or 150 USD a year has to be declared to the Compliance Officer within 5 working days.",
+    "cited_sources": [
+      "code_of_conduct_and_ethics.pdf"
+    ],
+    "candidate_refused": false,
+    "human_label_pass": true,
+    "human_annotator_note": "Correct; restates the limits and the declaration deadline from the same section."
   }
 ]

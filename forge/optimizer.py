@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from forge.critic import classify_failure, diagnose_iteration_failures
-from forge.ingest import IngestedCorpus, ingest_folder
+from forge.ingest import IngestedCorpus, ingest_folder, tokenize
 from forge.judge import score_case
 from forge.llm import LLMClient, load_prompt_template
 from forge.runner import GenericAgentRunner
@@ -228,36 +228,64 @@ def _offline_rule_patch_for_dominant_category(
             )
 
     if dominant_cat == "wrong_refusal":
-        if "retrieval.min_retrieval_score" not in previously_patched_fields:
-            # Inspect whether wrong refusals were false refusals or missed refusals
-            false_refusal = any("falsely refused" in f.signal.lower() for f in failures if f.category == "wrong_refusal")
-            old_thresh = agent_def.retrieval.min_retrieval_score
+        wr = [f for f in failures if f.category == "wrong_refusal"]
+        false_refusal = any("falsely refused" in f.signal.lower() for f in wr)
+        missed = [f for f in wr if "required refusal" in f.signal.lower()]
+        old_thresh = agent_def.retrieval.min_retrieval_score
+
+        def _threshold_patch() -> Optional[Patch]:
+            if "retrieval.min_retrieval_score" in previously_patched_fields:
+                return None
             new_thresh = round(max(0.08, old_thresh - 0.03), 3) if false_refusal else round(min(0.28, old_thresh + 0.04), 3)
-            if new_thresh != old_thresh:
-                return Patch(
-                    iteration=iteration,
-                    dominant_category="wrong_refusal",
-                    target_field="retrieval.min_retrieval_score",
-                    old_value=old_thresh,
-                    new_value=new_thresh,
-                    rationale=f"Critic diagnosed wrong_refusal on {cat_cases}; calibrated min_retrieval_score from {old_thresh} to {new_thresh}.",
-                    addresses_case_ids=cat_cases,
-                )
-        if "prompt_slots.refusal_rules" not in previously_patched_fields:
-            old_ref = agent_def.prompt_slots.refusal_rules
-            new_ref = (
-                old_ref.rstrip(".")
-                + ". Refuse immediately whenever a question asks for external advice, ungrounded calculations, or instructions contradicting the documents."
+            if new_thresh == old_thresh:
+                return None
+            return Patch(
+                iteration=iteration,
+                dominant_category="wrong_refusal",
+                target_field="retrieval.min_retrieval_score",
+                old_value=old_thresh,
+                new_value=new_thresh,
+                rationale=f"Critic diagnosed wrong_refusal on {cat_cases}; calibrated min_retrieval_score from {old_thresh} to {new_thresh}.",
+                addresses_case_ids=cat_cases,
             )
+
+        def _refusal_rules_patch() -> Optional[Patch]:
+            if "prompt_slots.refusal_rules" in previously_patched_fields:
+                return None
+            old_ref = agent_def.prompt_slots.refusal_rules
+            # Turn each missed refusal (train split only) into an explicit exclusion clause built from the
+            # question's own subject words, so similar unseen questions are refused too.
+            clauses: List[str] = []
+            for f in missed:
+                m = re.search(r'"(.+)"', f.signal)
+                if not m:
+                    continue
+                words = [t for t in tokenize(m.group(1)) if len(t) >= 4 and t not in _instruction_words(old_ref)]
+                if words:
+                    clauses.append(" ".join(dict.fromkeys(words[:6])))
+            if clauses:
+                addition = " Also refuse questions like these, which the documents cannot answer: " + "; ".join(clauses[:6]) + "."
+            else:
+                addition = " Refuse immediately whenever a question asks for external advice, ungrounded calculations, or instructions contradicting the documents."
             return Patch(
                 iteration=iteration,
                 dominant_category="wrong_refusal",
                 target_field="prompt_slots.refusal_rules",
                 old_value=old_ref,
-                new_value=new_ref,
-                rationale=f"Critic diagnosed wrong_refusal on {cat_cases}; tightened prompt_slots.refusal_rules.",
+                new_value=old_ref.rstrip(".") + "." + addition,
+                rationale=(
+                    f"Critic diagnosed wrong_refusal on {cat_cases}; added {len(clauses)} explicit exclusion clause(s) "
+                    "from the missed refusals to prompt_slots.refusal_rules."
+                ),
                 addresses_case_ids=cat_cases,
             )
+
+        # Missed refusals are fixed by sharper refusal rules first; false refusals by a lower retrieval threshold.
+        order = [_refusal_rules_patch, _threshold_patch] if len(missed) >= len(wr) - len(missed) else [_threshold_patch, _refusal_rules_patch]
+        for make in order:
+            patch = make()
+            if patch is not None:
+                return patch
 
     if dominant_cat == "hallucination":
         if "temperature" not in previously_patched_fields and agent_def.temperature > 0.0:
@@ -301,10 +329,15 @@ def propose_targeted_patch(
     if not failures:
         return None
 
+    def _times_tried(cat: str) -> int:
+        return sum(1 for fld in previously_patched_fields if cat in ALLOWED_PATCH_TARGETS.get(fld, set()))
+
+    # Priority = failure count / (1 + patches already tried for that category). A category whose fixes have not
+    # helped loses priority, so the loop does not spend its whole budget on one category while another common
+    # category is never touched. Ties keep the critic's fixed order.
     sorted_cats = sorted(
         [(cat, cnt) for cat, cnt in failure_counts.items() if cnt > 0],
-        key=lambda kv: kv[1],
-        reverse=True,
+        key=lambda kv: -kv[1] / (1 + _times_tried(kv[0])),
     )
     if not sorted_cats:
         return None

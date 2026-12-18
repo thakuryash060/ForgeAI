@@ -171,9 +171,9 @@ def generate_honest_report(
         f"- **Final Pass Rate (Iteration {final_iter.iteration}):** `{final_iter.overall_pass_rate:.1%}` "
         f"(Train Split: `{final_iter.train_pass_rate:.1%}` | Holdout Split: `{final_iter.holdout_pass_rate:.1%}`)",
         f"- **Attached Tools:** `{final_agent.tools if final_agent.tools else '[] (None — strict tool hygiene enforced)'}`",
-        f"- **Judge Accuracy (Combined 18 Cases):** `{calibration['judge_accuracy']:.1%}` "
+        f"- **Judge Accuracy (Combined {calibration.get('total_cases', 0)} Cases):** `{calibration['judge_accuracy']:.1%}` "
         f"(Built-in 6-Case Sanity: `{calibration.get('synthetic_6_case_accuracy', 1.0):.1%}` | "
-        f"12-Case Human-Labeled Benchmark: `{human_bench.get('human_agreement_accuracy', 0.0):.1%}`)",
+        f"{human_bench.get('total_human_labeled_cases', 0)}-Case Human-Labeled Benchmark: `{human_bench.get('human_agreement_accuracy', 0.0):.1%}`)",
         f"- **Context-Removal Sabotage Test:** Pass rate drops from `{final_iter.overall_pass_rate:.1%}` to "
         f"`{sabotage['sabotaged_pass_rate']:.1%}` when retrieved context is removed (`{'PASSED' if sabotage['sanity_check_passed'] else 'FAILED'}`)",
         f"- **Budget & Early-Stop Status:** `{llm.telemetry.total_tokens:,}` / `{loop_summary.get('max_tokens_budget', 500000):,}` tokens used "
@@ -247,15 +247,24 @@ def generate_honest_report(
     if tournament_summary:
         lines.extend([
             "## 4. Prompt Tournament Comparison (Iteration 0 Winner Selection)",
-            "| Candidate Variant | Overall Pass Rate | Train Pass Rate | Holdout Pass Rate | Avg Score | Composite Score | Selected Winner |",
-            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "Train cases only (holdout untouched). Successive halving: tied leaders are re-run on more train cases.",
+            "",
+            "| Candidate Variant | Cases | Pass Rate | Avg Score | Composite | Hard Failures | Avg Answer Words | Selected Winner |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ])
         for cand in tournament_summary:
             win_badge = "**WINNER (Used for Iter 0)**" if cand.get("is_winner") else "-"
             lines.append(
-                f"| `{cand['variant']}` | `{cand['pass_rate']:.1%}` | `{cand.get('train_pass_rate', cand['pass_rate']):.1%}` | "
-                f"`{cand.get('holdout_pass_rate', cand['pass_rate']):.1%}` | `{cand['avg_score']:.3f}` | "
-                f"`{cand.get('composite_score', 0.0):.4f}` | {win_badge} |"
+                f"| `{cand['variant']}` | {cand.get('tournament_cases_evaluated', '-')} | `{cand['pass_rate']:.1%}` | "
+                f"`{cand['avg_score']:.3f}` | `{cand.get('composite_score', 0.0):.4f}` | {cand.get('hard_failures', '-')} | "
+                f"{cand.get('avg_answer_words', '-')} | {win_badge} |"
+            )
+        winner = next((c for c in tournament_summary if c.get("is_winner")), None)
+        if winner and winner.get("decided_by"):
+            lines.append("")
+            lines.append(
+                f"Winner `{winner['variant']}` decided by **{winner['decided_by']}** "
+                f"(composite margin over runner-up: `{winner.get('margin_over_runner_up', 0.0)}`)."
             )
         lines.append("")
 
@@ -377,10 +386,10 @@ def generate_honest_report(
         "## 8. Judge Calibration (Human-Labeled Benchmark + Built-In Suite) & Sabotage Check",
         "### A. Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`)",
         f"To validate the Judge against real human annotations rather than only synthetic self-checks, the Judge was evaluated on "
-        f"**{human_bench.get('total_human_labeled_cases', 12)} human-labeled Q&A pairs** spanning paraphrased correct answers, "
+        f"**{human_bench.get('total_human_labeled_cases', 0)} human-labeled Q&A pairs** spanning paraphrased correct answers, "
         f"1-digit numeric corruptions, missing multi-doc citations, false refusals, missed refusals, and verbose corporate fluff:",
         f"- **Human Agreement Accuracy:** **`{human_bench.get('human_agreement_accuracy', 0.0):.1%}`** "
-        f"({human_bench.get('correct_judgments', 0)}/{human_bench.get('total_human_labeled_cases', 12)}) | "
+        f"({human_bench.get('correct_judgments', 0)}/{human_bench.get('total_human_labeled_cases', 0)}) | "
         f"**Precision:** `{human_bench.get('precision', 0.0):.1%}` | **Recall:** `{human_bench.get('recall', 0.0):.1%}`",
         "",
         "| Case ID | Domain | Failure Mode / Scenario Tested | Human Label | Judge Verdict | Agreement |",

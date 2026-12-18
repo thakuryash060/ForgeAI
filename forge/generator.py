@@ -243,5 +243,11 @@ def generate_candidate_prompts(
             agent_name=f"{agent_name or 'agent'}_{var}",
             style_variant=var,
         )
+        # Each candidate is a prompt style plus a matching retrieval policy, so they really behave differently:
+        # the auditor refuses more readily, the concise variant reads fewer chunks.
+        if var == "conservative_auditor":
+            cand.retrieval.min_retrieval_score = round(min(0.30, cand.retrieval.min_retrieval_score + 0.04), 3)
+        elif var == "concise_direct":
+            cand.retrieval.top_k = max(2, cand.retrieval.top_k - 1)
         candidates.append(cand)
     return candidates

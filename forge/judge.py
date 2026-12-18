@@ -14,10 +14,118 @@ from forge.llm import LLMClient, load_prompt_template
 from forge.schemas import AgentOutputContract, CorpusProfile, DocumentChunk, EvalCase, JudgeResult, SingleDocProfile
 
 
+class _FactEvidence(BaseModel):
+    fact: str
+    answer_quote: str = Field(default="")
+
+
 class _LLMJudgeVerdict(BaseModel):
-    paraphrase_fact_match: bool = Field(default=True)
-    faithfulness_pass: bool = Field(default=True)
+    """Claim-level judge verdict. The judge must *point at* evidence; booleans are derived in code, not trusted."""
+
+    covered_facts: List[_FactEvidence] = Field(default_factory=list)
+    unsupported_claims: List[str] = Field(default_factory=list)
     rationale: str = Field(default="")
+
+
+_NUMBER_WORDS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
+    "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+_TENS = {"twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"}
+_NUM_WORD_RE = re.compile(
+    r"\b(" + "|".join(sorted(_NUMBER_WORDS, key=len, reverse=True)) + r")(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine))?\b",
+    re.IGNORECASE,
+)
+
+
+def normalize_number_words(text: str) -> str:
+    """Rewrite spelled-out numbers ("twenty-six", "five") as digits so paraphrased figures still match."""
+
+    def _sub(m: "re.Match[str]") -> str:
+        head = m.group(1).lower()
+        tail = (m.group(2) or "").lower()
+        if tail and head in _TENS:
+            return str(_NUMBER_WORDS[head] + _NUMBER_WORDS[tail])
+        if tail:
+            return f"{_NUMBER_WORDS[head]} {_NUMBER_WORDS[tail]}"
+        return str(_NUMBER_WORDS[head])
+
+    return _NUM_WORD_RE.sub(_sub, text)
+
+
+def _numbers(text: str) -> List[str]:
+    return re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))
+
+
+def _stem_set(text: str, min_len: int = 4) -> set:
+    return {t[:5] for t in tokenize(text) if len(t) >= min_len}
+
+
+def _quote_in_text(quote: str, text: str) -> bool:
+    """True when `quote` really occurs in `text` (exact after whitespace/case folding, or >=80% token overlap)."""
+    q = " ".join(quote.lower().split()).strip(" .,;:\"'")
+    t = " ".join(text.lower().split())
+    if len(q) < 3:
+        return False
+    if q in t:
+        return True
+    q_toks = tokenize(q)
+    if not q_toks:
+        return False
+    t_toks = set(tokenize(t))
+    return sum(1 for tok in q_toks if tok in t_toks) / len(q_toks) >= 0.8
+
+
+def verify_llm_fact_coverage(fact: str, quote: str, answer: str) -> bool:
+    """
+    Accept the judge's claim that `answer` conveys `fact` only if the quoted span really is in the answer and,
+    when the fact carries numbers, the quote carries the same numbers (number words normalised to digits).
+    Stops a lenient judge from crediting vague fluff such as "a reasonable percentage cap".
+    """
+    if not quote or not _quote_in_text(quote, answer):
+        return False
+    fact_nums = _numbers(normalize_number_words(fact))
+    if fact_nums:
+        quote_nums = set(_numbers(normalize_number_words(quote)))
+        return all(n in quote_nums for n in fact_nums)
+    # Non-numeric fact: at least half of its words must be in the quote, matched by 4-letter stem
+    # ("writing" ~ "written") or by acronym ("VP" ~ "Vice President").
+    fact_words = [w for w in re.findall(r"[A-Za-z]+", fact) if len(w) >= 2 and w.lower() in tokenize(w)]
+    if not fact_words:
+        return False
+    quote_stems = {t[:4] for t in tokenize(quote)}
+    matched = [w.lower()[:4] in quote_stems for w in fact_words]
+    for acro in re.findall(r"\b[A-Z]{2,5}\b", quote):
+        for start in range(len(fact_words) - len(acro) + 1):
+            run = fact_words[start : start + len(acro)]
+            if "".join(w[0].upper() for w in run) == acro:
+                for k in range(start, start + len(acro)):
+                    matched[k] = True
+    return sum(matched) / len(fact_words) >= 0.5
+
+
+def verify_unsupported_claim(claim: str, answer: str, reference_text: str) -> bool:
+    """
+    Uphold the judge's "unsupported claim" veto only when it is substantiated:
+    1. the claim must actually appear in the agent answer (a judge cannot fail an answer for words it invented), and
+    2. it must carry a number absent from the context, or at least a third of its content words must be absent
+       from the context (so harmless paraphrase such as "used by" vs "utilized on or before" cannot veto a pass).
+    """
+    if not _quote_in_text(claim, answer):
+        return False
+    ref_norm = normalize_number_words(reference_text.lower()).replace(",", "")
+    ref_nums = set(_numbers(ref_norm))
+    for num in _numbers(normalize_number_words(claim)):
+        if num not in ref_nums and num.split(".")[0] not in ref_nums:
+            return True
+    claim_stems = _stem_set(claim)
+    if not claim_stems:
+        return False
+    ref_stems = _stem_set(ref_norm)
+    missing = [s for s in claim_stems if s not in ref_stems]
+    return len(missing) >= 1 and len(missing) / len(claim_stems) >= 0.34
 
 
 REFUSAL_PHRASE_PATTERNS = [
@@ -81,8 +189,18 @@ def check_fact_coverage_deterministic(
     """
     if not expected_facts:
         return 1.0
-    matched = sum(1 for fact in expected_facts if verify_fact_in_chunk(fact, answer_text, min_fuzzy_ratio=0.70))
-    return round(matched / len(expected_facts), 4)
+    return round(len(deterministic_covered_facts(expected_facts, answer_text)) / len(expected_facts), 4)
+
+
+def deterministic_covered_facts(expected_facts: List[str], answer_text: str) -> List[str]:
+    """Expected facts that literally or fuzzy-match the answer (spelled-out numbers count as digits)."""
+    norm_answer = normalize_number_words(answer_text)
+    return [
+        fact
+        for fact in expected_facts
+        if verify_fact_in_chunk(fact, answer_text, min_fuzzy_ratio=0.70)
+        or verify_fact_in_chunk(fact, norm_answer, min_fuzzy_ratio=0.70)
+    ]
 
 
 def check_faithfulness_deterministic(
@@ -183,34 +301,30 @@ def score_case(
         )
 
     in_top_k, source_grounded = check_source_grounding_deterministic(case, output, corpus)
-    det_fact_score = check_fact_coverage_deterministic(case.expected_facts, output.answer)
+    det_covered = deterministic_covered_facts(case.expected_facts, output.answer)
     det_faithful = check_faithfulness_deterministic(output, retrieved_text)
+    tool_text = "\n".join(f"[tool {tc.tool_name}] {tc.result}" for tc in output.tool_calls) if output.tool_calls else ""
+    reference_text = (retrieved_text + "\n" + tool_text).strip()
 
-    # If deterministic checks already establish failure without possibility of paraphrase recovery
-    # (e.g., empty/missing citations, fabricated numbers, or < 0.34 fact coverage), skip the
-    # redundant LLM judge call to prevent self-contradiction and conserve tokens/latency.
-    if not source_grounded or not det_faithful or det_fact_score < 0.34:
-        llm_verdict = _LLMJudgeVerdict(
-            paraphrase_fact_match=False,
-            faithfulness_pass=det_faithful,
-            rationale="Deterministic grounding/numeric/fact-floor check decided failure.",
+    def _deterministic_verdict() -> _LLMJudgeVerdict:
+        return _LLMJudgeVerdict(
+            covered_facts=[_FactEvidence(fact=f, answer_quote=f) for f in det_covered],
+            unsupported_claims=[],
+            rationale="Deterministic fact & numeric faithfulness verification.",
         )
-    else:
+
+    judge_vetoes: List[str] = []
+    llm_covered: List[str] = []
+    # Hard deterministic failures (missing/wrong citations, fabricated numbers) are final: the LLM judge is never
+    # asked, so it can neither rescue them nor contradict them. Everything else goes to the claim-level LLM judge.
+    if source_grounded and det_faithful:
         prompt_tmpl = load_prompt_template("judge_faithfulness.txt")
         prompt = prompt_tmpl.format(
             question=case.question,
-            expected_facts=", ".join(case.expected_facts),
-            retrieved_context=retrieved_text[:1500],
+            expected_facts="\n".join(f"- {f}" for f in case.expected_facts) or "- (none)",
+            retrieved_context=reference_text[:4000],
             agent_answer=output.answer,
         )
-
-        def _deterministic_verdict() -> _LLMJudgeVerdict:
-            return _LLMJudgeVerdict(
-                paraphrase_fact_match=(det_fact_score >= 0.65),
-                faithfulness_pass=det_faithful,
-                rationale="Deterministic fact & numeric faithfulness verification.",
-            )
-
         try:
             llm_verdict = llm.generate(
                 schema=_LLMJudgeVerdict,
@@ -226,11 +340,22 @@ def score_case(
             llm_verdict = _deterministic_verdict()
             llm_verdict.rationale = "LLM judge returned invalid JSON; scored by deterministic checks only."
 
-    final_fact_score = det_fact_score
-    if det_fact_score < 0.65 and llm_verdict.paraphrase_fact_match and det_fact_score >= 0.34:
-        final_fact_score = round(min(1.0, det_fact_score + 0.25), 4)
+        # Judge-the-judge: every LLM claim must be backed by text we can check, otherwise it is ignored.
+        expected_lower = {f.lower(): f for f in case.expected_facts}
+        for ev in llm_verdict.covered_facts:
+            key = ev.fact.strip().lower()
+            fact = expected_lower.get(key) or next(
+                (orig for low, orig in expected_lower.items() if key and (key in low or low in key)), None
+            )
+            if fact and fact not in det_covered and verify_llm_fact_coverage(fact, ev.answer_quote, output.answer):
+                llm_covered.append(fact)
+        judge_vetoes = [
+            c for c in llm_verdict.unsupported_claims if c and verify_unsupported_claim(c, output.answer, reference_text)
+        ]
 
-    faithfulness_pass = det_faithful and llm_verdict.faithfulness_pass
+    covered = list(dict.fromkeys(det_covered + llm_covered))
+    final_fact_score = round(len(covered) / len(case.expected_facts), 4) if case.expected_facts else 1.0
+    faithfulness_pass = det_faithful and not judge_vetoes
     passed = (
         refusal_correct
         and source_grounded
@@ -252,10 +377,14 @@ def score_case(
         reasons.append(f"Answer failed to cite all expected source(s) {case.expected_sources} (cited {output.sources}).")
     if final_fact_score < 0.66:
         reasons.append(f"Fact coverage too low ({final_fact_score:.0%}) against expected facts {case.expected_facts}.")
-    if not faithfulness_pass:
+    if not det_faithful:
         reasons.append("Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks.")
+    elif judge_vetoes:
+        reasons.append(f"Hallucination detected by LLM judge (verified against context): {judge_vetoes[:2]}.")
     if not reasons:
         reasons.append(f"Passed all grounding, citation, fact coverage ({final_fact_score:.0%}), and faithfulness checks.")
+    if llm_covered and passed:
+        reasons.append(f"Paraphrased facts credited by LLM judge with verified quotes: {llm_covered}.")
 
     return JudgeResult(
         case_id=case.id,
@@ -278,7 +407,7 @@ def score_case(
 def run_human_labeled_judge_benchmark(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     """
     Test the hybrid Judge against a committed human-labeled evaluation dataset
-    (`demo_data/human_labeled_judge_benchmark.json`, 12 human-annotated examples across HR, Ship Spares,
+    (`demo_data/human_labeled_judge_benchmark.json`, 20 human-annotated examples across HR, Ship Spares,
     Charterparty Legal, Cafe Handbook, and API Docs covering paraphrased correct answers, subtle numeric
     hallucinations, missing citations, false refusals, missed refusals, and verbose fluff) and report
     precision, recall, and accuracy against human labels.
@@ -396,7 +525,7 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     """
     Phase 7 Differentiator:
     1. Built-in 6-case synthetic sanity calibration suite.
-    2. 12-case Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`) reporting
+    2. 20-case Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`) reporting
        agreement accuracy, precision, and recall against human annotations.
     """
     active_llm = llm or LLMClient(offline=True)
@@ -561,3 +690,37 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     if not active_llm.offline:
         _CALIBRATION_CACHE[cache_key] = result
     return result
+
+
+def main() -> None:
+    """`python -m forge.judge [--offline]`: print the judge's agreement with the human-labeled benchmark."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Measure ForgeAI judge agreement with human labels")
+    parser.add_argument("--offline", action="store_true", help="Deterministic layer only (no LLM judge)")
+    parser.add_argument("--provider", default=None, choices=["auto", "openai_compatible", "gemini", "ollama"])
+    parser.add_argument("--out", default=None, help="Optional path for the JSON result")
+    args = parser.parse_args()
+
+    llm = LLMClient(offline=args.offline, provider=args.provider)
+    llm.resolve_provider()
+    res = run_human_labeled_judge_benchmark(llm)
+    mode = "deterministic only" if args.offline else f"{llm.telemetry.active_provider} / judge {llm.judge_model}"
+    print(f"Judge mode: {mode}")
+    for d in res["details"]:
+        mark = "ok  " if d["agreement"] else "MISS"
+        human = "PASS" if d["human_label_pass"] else "FAIL"
+        judge = "PASS" if d["judge_passed"] else "FAIL"
+        print(f"  {mark} {d['id']}  human={human} judge={judge}  {d['failure_mode_tested']}")
+    print(
+        f"Agreement {res['correct_judgments']}/{res['total_human_labeled_cases']} = {res['human_agreement_accuracy']:.1%} "
+        f"| precision {res['precision']:.1%} | recall {res['recall']:.1%}"
+    )
+    if args.out:
+        res["judge_mode"] = mode
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(res, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
