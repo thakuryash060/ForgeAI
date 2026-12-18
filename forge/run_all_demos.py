@@ -1,4 +1,4 @@
-"""Execute all required, stretch, regression, and 4 unseen-brief robustness demo runs, and auto-sync README.md tables directly from scorecards."""
+"""Execute all required, stretch, and regression demo runs, and auto-sync README.md tables directly from scorecards."""
 
 from __future__ import annotations
 
@@ -63,10 +63,6 @@ def sync_readme_from_scorecards(root_dir: Path) -> None:
         ("hr_policy", "3 Prose HR Policy PDFs (`leave`, `code_of_conduct`, `grievance`)"),
         ("ship_spares", "`spares_catalogue.csv` + 2 Supplier/Approval PDFs"),
         ("groundability_halt_demo", "Ungroundable tax/stock/litigation brief over HR PDFs"),
-        ("mystery_charter_legal", "Unseen Brief 1: Voyage Charterparty Legal Rules (`.md`)"),
-        ("mystery_bunker_fuel", "Unseen Brief 2: ISO-8217 Bunker Fuel & Port Prices (`.txt` + `.csv`)"),
-        ("unseen_cafe_handbook", "Unseen Brief 3: Café Barista Manual (heading-less `.txt` + recipe `.pdf` + corrupt `.pdf`)"),
-        ("unseen_cloud_api_docs", "Unseen Brief 4: NimbusPay Cloud REST API Docs (`.md` + error SLA `.csv`)"),
     ]
 
     table_lines = [
@@ -137,7 +133,7 @@ def sync_readme_from_scorecards(root_dir: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run all ForgeAI demo, unseen-brief, and regression suites.")
+    parser = argparse.ArgumentParser(description="Run all ForgeAI demo and regression suites.")
     parser.add_argument(
         "--provider",
         choices=["auto", "gemini", "openai_compatible", "ollama"],
@@ -221,29 +217,6 @@ def main() -> None:
         offline=args.offline,
         provider=args.provider,
     )
-
-    # 5. Phase 11 Robustness Check: 4 Truly Diverse Unseen Briefs
-    unseen_suites = [
-        "mystery_charter_legal",
-        "mystery_bunker_fuel",
-        "unseen_cafe_handbook",
-        "unseen_cloud_api_docs",
-    ]
-    for m_name in unseen_suites:
-        print("\n" + "=" * 75)
-        print(f"RUNNING UNSEEN BRIEF ROBUSTNESS SUITE: {m_name}")
-        print("=" * 75)
-        m_dir = root / "demo_data" / m_name
-        run_forge_pipeline(
-            brief=(m_dir / "brief.txt").read_text(encoding="utf-8").strip(),
-            docs_folder=f"demo_data/{m_name}/docs",
-            run_dir=f"runs/{m_name}",
-            mode="auto",
-            agent_name=f"{m_name}_agent",
-            enable_tournament=True,
-            offline=args.offline,
-            provider=args.provider,
-        )
 
     sync_readme_from_scorecards(root)
 

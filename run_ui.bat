@@ -1,3 +1,0 @@
-@echo off
-echo Starting ForgeAI Streamlit Studio using .venv...
-"%~dp0.venv\Scripts\python.exe" -m streamlit run "%~dp0app.py" --server.port 8501
