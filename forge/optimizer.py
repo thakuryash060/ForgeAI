@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from forge.critic import classify_failure, diagnose_iteration_failures
-from forge.ingest import IngestedCorpus
+from forge.ingest import IngestedCorpus, ingest_folder
 from forge.judge import score_case
 from forge.llm import LLMClient, load_prompt_template
 from forge.runner import GenericAgentRunner
@@ -38,6 +39,15 @@ ALLOWED_PATCH_TARGETS: Dict[str, Set[FailureCategory]] = {
     "prompt_slots.tool_rules": {"prompt_defect", "hallucination"},
     "temperature": {"hallucination", "prompt_defect"},
 }
+
+# Minimum number of new words a prompt-slot patch must add to count as a real instruction change.
+MIN_NEW_INSTRUCTION_WORDS = 5
+
+
+def _instruction_words(text: str) -> Set[str]:
+    """Plain words of an instruction, ignoring [bracketed placeholders] and snake_case/file identifiers."""
+    plain = re.sub(r"\[[^\]]*\]|\S*_\S*|\S+\.[a-z0-9]+\S*", " ", text.lower())
+    return set(re.findall(r"[a-z]{3,}", plain))
 
 
 def get_nested_attr(obj: Any, dot_path: str) -> Any:
@@ -118,6 +128,12 @@ def validate_and_coerce_patch_rules(
         elif target.startswith("prompt_slots."):
             new_val = str(new_val).strip()
             if len(new_val) < 12:
+                return None
+            # A prompt-slot patch must add real instruction text. Small models often return the old value
+            # with a placeholder tacked on (e.g. "[key_facts_from_retrieved_documents]"), which changes nothing.
+            old_words = _instruction_words(str(actual_old))
+            added_words = _instruction_words(new_val) - old_words
+            if len(added_words) < MIN_NEW_INSTRUCTION_WORDS:
                 return None
     except (ValueError, TypeError):
         return None
@@ -409,6 +425,8 @@ def run_critic_optimizer_loop(
     max_iterations: int = 3,
     max_tokens_budget: int = 500000,
     max_wall_clock_seconds: float = 600.0,
+    early_stop_patience: int = 2,
+    min_score_delta: float = 0.01,
 ) -> Tuple[AgentDef, List[IterationRecord], Dict[str, Any]]:
     """
     Execute the bounded Critic-Optimizer loop (up to `max_iterations` = 3):
@@ -419,7 +437,10 @@ def run_critic_optimizer_loop(
         3. Apply patch -> re-evaluate on frozen `eval_set`.
         4. Regression Guard: if the patch lowers `overall_pass_rate` or breaks more previously passing cases than it fixes,
            auto-revert the patch and log the revert.
-        5. Early Stop & Budget Enforcement: stop if actual token or wall-clock budget expires or if an iteration yields 0 net improvement.
+        5. Early Stop & Budget Enforcement: stop if the token or wall-clock budget runs out, or after
+           `early_stop_patience` consecutive iterations that did not improve the pass rate by at least
+           `min_score_delta` (or, at an equal pass rate, the average rubric score). A failed patch does not
+           end the loop on its own: the next iteration tries a different field.
     """
     iter_dir = run_dir / "iterations"
     iter_dir.mkdir(parents=True, exist_ok=True)
@@ -435,6 +456,7 @@ def run_critic_optimizer_loop(
     previously_patched_fields: List[str] = []
     early_stop_reason: Optional[str] = None
     early_stopped: bool = False
+    non_improving_streak = 0
 
     base_results, base_metrics = evaluate_agent_on_evalset(current_agent, eval_set, corpus, llm)
     iter0_record = IterationRecord(
@@ -516,14 +538,21 @@ def run_critic_optimizer_loop(
 
         score_before = current_metrics["overall_pass_rate"]
         score_after = cand_metrics["overall_pass_rate"]
+        avg_before = current_metrics["avg_score"]
+        avg_after = cand_metrics["avg_score"]
 
         reverted = False
         revert_reason: Optional[str] = None
-        if score_after < score_before or (len(broken_ids) > len(fixed_ids)):
+        # Keep a patch only if it helps: a higher pass rate, or the same pass rate with a better average rubric
+        # score (partial progress such as more key facts covered). Anything else is reverted.
+        pass_gain = score_after - score_before
+        helps = pass_gain > 0 or (pass_gain == 0 and avg_after > avg_before)
+        if not helps or len(broken_ids) > len(fixed_ids):
             reverted = True
             revert_reason = (
                 f"REGRESSION GUARD TRIGGERED: Patch on `{patch.target_field}` changed pass rate from "
-                f"{score_before:.1%} to {score_after:.1%} (broke {broken_ids}, fixed {fixed_ids}). "
+                f"{score_before:.1%} to {score_after:.1%} and avg score from {avg_before:.3f} to {avg_after:.3f} "
+                f"(broke {broken_ids}, fixed {fixed_ids}). "
                 f"Auto-reverted `{patch.target_field}` back to `{patch.old_value}`."
             )
         else:
@@ -553,11 +582,16 @@ def run_critic_optimizer_loop(
         records.append(iter_rec)
         (iter_dir / f"iter_{it}.json").write_text(iter_rec.model_dump_json(indent=2), encoding="utf-8")
 
-        if score_after <= score_before:
+        if not reverted and pass_gain >= min_score_delta:
+            non_improving_streak = 0
+        else:
+            non_improving_streak += 1
+        if non_improving_streak >= max(1, early_stop_patience) and it < max_iterations:
             early_stopped = True
             early_stop_reason = (
-                f"EARLY STOP (Zero Marginal Gain): Iteration {it} patch on `{patch.target_field}` yielded no net "
-                f"pass-rate gain ({score_before:.1%} -> {score_after:.1%}; stopped to conserve token budget)."
+                f"EARLY STOP (Zero Marginal Gain): {non_improving_streak} consecutive iteration(s) up to Iteration {it} "
+                f"did not raise the pass rate by at least {min_score_delta:.0%} "
+                f"(last patch on `{patch.target_field}`: {score_before:.1%} -> {score_after:.1%}); stopped to conserve budget."
             )
             break
 

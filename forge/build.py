@@ -460,6 +460,8 @@ def run_forge_pipeline(
         max_iterations=int(opt_cfg.get("max_iterations", 3)),
         max_tokens_budget=int(bud_cfg.get("max_tokens_per_run", 500000)),
         max_wall_clock_seconds=float(bud_cfg.get("max_wall_clock_seconds", 600.0)),
+        early_stop_patience=int(opt_cfg.get("early_stop_patience", 2)),
+        min_score_delta=float(bud_cfg.get("min_score_delta_to_continue", 0.01)),
     )
     try:
         rel_docs_final = Path(final_agent.docs_folder).resolve().relative_to(Path.cwd().resolve())
@@ -528,9 +530,9 @@ def main() -> None:
     parser.add_argument("--no-tournament", action="store_true", help="Disable Prompt Tournament")
     parser.add_argument(
         "--provider",
-        choices=["auto", "gemini", "openai_compatible", "ollama"],
+        choices=["auto", "openai_compatible", "gemini", "ollama"],
         default=None,
-        help="Explicitly select LLM provider (default: auto = Gemini -> Groq/OpenAI -> Ollama)",
+        help="Explicitly select LLM provider (default: auto = Groq/OpenAI -> Gemini -> Ollama)",
     )
     parser.add_argument(
         "--offline",

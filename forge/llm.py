@@ -1,4 +1,4 @@
-"""LLM Client with JSON-schema constrained generation, 3x repair retry loop, Gemini->Groq->Ollama startup routing, 429/503 backoff, key rotation, strict offline gate, and real token/latency telemetry."""
+"""LLM Client with JSON-schema constrained generation, 3x repair retry loop, Groq->Gemini->Ollama startup routing, 429/503 backoff, key rotation, strict offline gate, and real token/latency telemetry."""
 
 from __future__ import annotations
 
@@ -40,8 +40,48 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
+_SECRET_ENV_VARS = ("GROQ_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "LLM_API_KEYS")
+_SECRET_PATTERNS = [
+    re.compile(r"gsk_[A-Za-z0-9]{8,}"),  # Groq keys
+    re.compile(r"AIza[0-9A-Za-z_\-]{20,}"),  # Google / Gemini keys
+    re.compile(r"sk-[A-Za-z0-9_\-]{16,}"),  # OpenAI-style keys
+    re.compile(r"([?&]key=)[^&\s'\"]+"),  # keys passed in a URL query string
+    re.compile(r"(Bearer\s+)[A-Za-z0-9_\-\.]{8,}"),
+]
+
+
+def redact_secrets(text: Any) -> str:
+    """Remove every configured API key (and anything shaped like one) from a message before it is shown or logged."""
+    out = str(text)
+    for var in _SECRET_ENV_VARS:
+        for val in os.environ.get(var, "").split(","):
+            val = val.strip()
+            if len(val) >= 8:
+                out = out.replace(val, "***")
+    for pat in _SECRET_PATTERNS:
+        out = pat.sub(lambda m: (m.group(1) if m.groups() else "") + "***", out)
+    return out
+
+
+def m_ok(model_id: str, responds: Optional[Callable[[str], bool]]) -> bool:
+    return True if responds is None else responds(model_id)
+
+
+def _model_family(model_id: str) -> str:
+    """Model family used to keep the judge on a different family from the generator."""
+    m = model_id.lower()
+    for fam in ("llama", "qwen", "gemma", "gemini", "mistral", "gpt-oss", "allam", "deepseek", "minimax", "kimi"):
+        if fam in m:
+            return fam
+    return m.split("/")[0]
+
+
 class LLMConnectionError(RuntimeError):
-    """Raised when no real model endpoint is reachable and `--offline` was not explicitly enabled."""
+    """Raised when no real model endpoint is reachable and `--offline` was not explicitly enabled.
+    The message is always passed through `redact_secrets`, so API keys never reach the UI or logs."""
+
+    def __init__(self, message: Any = "") -> None:
+        super().__init__(redact_secrets(message))
 
 
 class LLMTelemetry(BaseModel):
@@ -145,8 +185,10 @@ def extract_json_payload(raw_text: str) -> str:
 
 class LLMClient:
     """
-    Unified LLM Client supporting Gemini, OpenAI-compatible endpoints (e.g. Groq / vLLM / OpenAI), and local Ollama.
-    - Default `provider="auto"` startup resolution: Gemini -> Groq/OpenAI-compatible -> Local Ollama.
+    Unified LLM Client supporting Groq (and other OpenAI-compatible endpoints), Gemini, and local Ollama.
+    - Default `provider="auto"` startup resolution: Groq/OpenAI-compatible -> Gemini -> Local Ollama.
+    - On Groq, the generator uses the smallest available open model and the judge uses a model from a
+      different family (self-preference defence); both lists come from `config.yaml` (`llm.groq`).
     - Locks a single consistent provider at startup (never silently swaps providers mid-run).
     - Retries transient 429/503/502/504 and timeout errors with exponential backoff + jitter (and rotates
       across comma-separated `LLM_API_KEYS` on Gemini).
@@ -178,7 +220,14 @@ class LLMClient:
         self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
         self._gemini_key_idx: int = 0
-        self._groq_model_idx: int = 0
+        groq_cfg = llm_cfg.get("groq", {}) or {}
+        self.groq_generator_models: List[str] = list(
+            groq_cfg.get("generator_models", ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b"])
+        )
+        self.groq_judge_models: List[str] = list(
+            groq_cfg.get("judge_models", ["qwen/qwen3.8-27b", "llama-3.1-8b-instant", "openai/gpt-oss-120b"])
+        )
+        self._groq_available: List[str] = []
 
     def _get_gemini_keys(self) -> List[str]:
         """Collect deduplicated Gemini API keys from LLM_API_KEYS, GEMINI_API_KEY, and GOOGLE_API_KEY."""
@@ -224,10 +273,11 @@ class LLMClient:
         healthy_models: List[str] = []
         for cand_model in candidates:
             for idx, key in enumerate(keys):
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent?key={key}"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent"
                 try:
                     resp = requests.post(
                         url,
+                        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                         json={
                             "contents": [{"parts": [{"text": "Reply JSON: {\"ok\": true}"}]}],
                             "generationConfig": {"temperature": 0.0, "maxOutputTokens": 16},
@@ -239,9 +289,9 @@ class LLMClient:
                             self._gemini_key_idx = idx
                         healthy_models.append(cand_model)
                         break
-                    last_reason = f"{cand_model} HTTP {resp.status_code}: {resp.text[:140]}"
+                    last_reason = redact_secrets(f"{cand_model} HTTP {resp.status_code}: {resp.text[:140]}")
                 except Exception as exc:
-                    last_reason = f"{cand_model} {exc}"
+                    last_reason = redact_secrets(f"{cand_model} {exc}")
             if len(healthy_models) >= 2:
                 break
 
@@ -271,48 +321,69 @@ class LLMClient:
             resp = requests.get(models_url, headers={"Authorization": f"Bearer {api_key}"}, timeout=6.0)
             resp.raise_for_status()
             available = [m.get("id", "") for m in resp.json().get("data", []) if m.get("id")]
-            is_groq = "groq.com" in self.openai_base_url.lower() or bool(os.environ.get("GROQ_API_KEY"))
+            is_groq = "groq.com" in self.openai_base_url.lower()
             if is_groq and available:
+                self._groq_available = available
                 env_model = os.environ.get("FORGE_MODEL", "").strip()
                 env_judge = os.environ.get("FORGE_JUDGE_MODEL", "").strip()
-                preferred_gen = [
-                    m for m in [env_model, "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "allam-2-7b"]
-                    if m and m in available
-                ]
-                if not preferred_gen:
-                    preferred_gen = [m for m in available if "whisper" not in m and "guard" not in m and "orpheus" not in m] or available[:1]
+                gen_candidates = [m for m in [env_model, *self.groq_generator_models] if m and m in available]
+                if not gen_candidates:
+                    raise LLMConnectionError(
+                        f"None of the configured Groq generator models {self.groq_generator_models} is available "
+                        f"to this key. Set FORGE_MODEL to one of: {available}"
+                    )
 
-                # Probe generator candidate with a 1-token check so exhausted TPD models (429) are skipped at startup
-                chosen_gen = preferred_gen[0]
-                for cand in preferred_gen:
+                def _responds(model_id: str) -> bool:
+                    """1-token check so models whose daily token quota is used up (429) are skipped at startup."""
                     try:
                         pr = requests.post(
                             chat_url,
                             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                            json={"model": cand, "messages": [{"role": "user", "content": "OK"}], "max_tokens": 5},
+                            json={"model": model_id, "messages": [{"role": "user", "content": "OK"}], "max_tokens": 5},
                             timeout=6.0,
                         )
-                        if pr.status_code == 200:
-                            chosen_gen = cand
-                            break
+                        return pr.status_code == 200
                     except Exception:
-                        continue
-                self.model = chosen_gen
+                        return False
 
-                if env_judge and env_judge in available:
-                    self.judge_model = env_judge
-                elif "openai/gpt-oss-20b" in available and self.model != "openai/gpt-oss-20b":
-                    self.judge_model = "openai/gpt-oss-20b"
-                elif "allam-2-7b" in available and self.model != "allam-2-7b":
-                    self.judge_model = "allam-2-7b"
-                else:
-                    self.judge_model = self.model
+                self.model = next((m for m in gen_candidates if _responds(m)), gen_candidates[0])
+                self.judge_model = self._pick_groq_judge(env_judge, _responds)
             return True
+        except LLMConnectionError:
+            if raise_on_error:
+                raise
+            return False
         except Exception as exc:
             if raise_on_error:
                 raise LLMConnectionError(f"OpenAI-compatible / Groq endpoint '{models_url}' unreachable: {exc}") from exc
-            print(f"[LLMClient] OpenAI-compatible/Groq probe failed ({exc}); falling back to next provider.")
+            print(f"[LLMClient] OpenAI-compatible/Groq probe failed ({redact_secrets(exc)}); falling back to next provider.")
             return False
+
+    def _pick_groq_judge(self, env_judge: str, responds: Optional[Callable[[str], bool]] = None) -> str:
+        """Pick the judge: FORGE_JUDGE_MODEL if available, else the first configured judge model from a
+        different family than the generator, else any other available model, else the generator itself."""
+        available = self._groq_available
+        if env_judge and env_judge in available:
+            return env_judge
+        gen_family = _model_family(self.model)
+        ordered = [m for m in self.groq_judge_models if m in available]
+        other_family = [m for m in ordered if _model_family(m) != gen_family]
+        for cand in other_family + [m for m in ordered if m != self.model]:
+            if m_ok(cand, responds):
+                return cand
+        return self.model
+
+    def _next_groq_model(self, exhausted: str, use_judge_model: bool) -> Optional[str]:
+        """After a model's daily quota runs out mid-run, move only that role to its next configured model."""
+        pool = self.groq_judge_models if use_judge_model else self.groq_generator_models
+        other = self.model if use_judge_model else self.judge_model
+        cands = [
+            m for m in pool
+            if m not in _EXHAUSTED_GROQ_MODELS and (not self._groq_available or m in self._groq_available)
+        ]
+        if use_judge_model:
+            cands.sort(key=lambda m: _model_family(m) == _model_family(other))
+        return cands[0] if cands else None
 
     def _verify_ollama_connection(self, raise_on_error: bool = True) -> bool:
         try:
@@ -346,8 +417,8 @@ class LLMClient:
         """
         Detect which real model runtime is live and accessible at startup.
         Priority in `auto` mode:
-          1. Gemini API (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`, verified via startup health probe)
-          2. Groq / OpenAI-compatible (`GROQ_API_KEY` / `OPENAI_API_KEY`)
+          1. Groq / OpenAI-compatible (`GROQ_API_KEY` / `OPENAI_API_KEY`)
+          2. Gemini API, optional fallback (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`)
           3. Local Ollama (`http://localhost:11434`)
         If `self.offline` is True, explicitly returns `'offline_rule_engine'` and `'rule_based_deterministic'`.
         If `self.offline` is False and no real model can be reached, raises `LLMConnectionError`.
@@ -381,21 +452,21 @@ class LLMClient:
             self.telemetry.active_judge_model = self.judge_model
             return self._resolved_provider
 
-        # 1. Probe Gemini API first (fast, works globally)
-        if self._probe_gemini(raise_on_error=False):
-            self._resolved_provider = "gemini"
-            self.telemetry.active_provider = "gemini"
-            self.telemetry.active_model = self.model
-            self.telemetry.active_judge_model = self.judge_model
-            return "gemini"
-
-        # 2. Probe OpenAI / Groq API key next
+        # 1. Groq (open-weight models, fast) is the main provider
         if self._probe_openai_compatible(raise_on_error=False):
             self._resolved_provider = "openai_compatible"
             self.telemetry.active_provider = "openai_compatible"
             self.telemetry.active_model = self.model
             self.telemetry.active_judge_model = self.judge_model
             return "openai_compatible"
+
+        # 2. Optional Gemini fallback
+        if self._probe_gemini(raise_on_error=False):
+            self._resolved_provider = "gemini"
+            self.telemetry.active_provider = "gemini"
+            self.telemetry.active_model = self.model
+            self.telemetry.active_judge_model = self.judge_model
+            return "gemini"
 
         # 3. Fall back to local Ollama server
         if self._verify_ollama_connection(raise_on_error=False):
@@ -408,11 +479,11 @@ class LLMClient:
         # 4. No model reachable -> Fail loudly with actionable instructions (never silently fall back!)
         raise LLMConnectionError(
             "No live LLM provider could be reached!\n"
-            "  - Checked Gemini (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`)\n"
             "  - Checked Groq / OpenAI-compatible (`GROQ_API_KEY` / `OPENAI_API_KEY`)\n"
+            "  - Checked Gemini (`LLM_API_KEYS` / `GEMINI_API_KEY` / `GOOGLE_API_KEY`)\n"
             f"  - Tried local Ollama at {self.ollama_base_url}\n"
             "To fix:\n"
-            "  1. Export GEMINI_API_KEY / LLM_API_KEYS / GROQ_API_KEY / OPENAI_API_KEY, OR\n"
+            "  1. Set GROQ_API_KEY in `.env` or Streamlit secrets (or GEMINI_API_KEY / OPENAI_API_KEY), OR\n"
             "  2. Start Ollama (`ollama serve` and `ollama pull qwen2.5:1.5b-instruct`), OR\n"
             "  3. Pass `--offline` explicitly to run the deterministic rule-based engine."
         )
@@ -439,15 +510,8 @@ class LLMClient:
         gemini_keys = self._get_gemini_keys() if provider == "gemini" else []
         is_groq = provider == "openai_compatible" and "groq.com" in self.openai_base_url.lower()
         use_json_mode = not is_groq
-        all_groq_models = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "allam-2-7b"]
-        groq_fallbacks = [m for m in all_groq_models if m not in _EXHAUSTED_GROQ_MODELS] or all_groq_models
-
-        max_attempts = max(self.network_retries + 1, len(groq_fallbacks) * 4 if is_groq else (self.network_retries + 1))
+        max_attempts = self.network_retries + 1 + (len(self.groq_generator_models) if is_groq else 0)
         for net_attempt in range(max_attempts):
-            if is_groq and groq_fallbacks:
-                active_pool = [m for m in groq_fallbacks if m not in _EXHAUSTED_GROQ_MODELS] or groq_fallbacks
-                target_model = active_pool[self._groq_model_idx % len(active_pool)]
-                self._groq_model_idx = (self._groq_model_idx + 1) % len(active_pool)
             try:
                 if provider == "ollama":
                     url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
@@ -504,6 +568,9 @@ class LLMClient:
                     }
                     if use_json_mode:
                         payload["response_format"] = {"type": "json_object"}
+                    if "gpt-oss" in target_model.lower():
+                        # gpt-oss models reason before answering; keep it short so the JSON fits in max_tokens
+                        payload["reasoning_effort"] = "low"
                     resp = requests.post(url, headers=headers, json=payload, timeout=min(self.timeout, 25))
                     resp.raise_for_status()
                     data = resp.json()
@@ -520,7 +587,7 @@ class LLMClient:
 
                 if provider == "gemini":
                     api_key = gemini_keys[self._gemini_key_idx % len(gemini_keys)] if gemini_keys else ""
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent?key={api_key}"
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:generateContent"
                     gen_cfg: Dict[str, Any] = {"temperature": temp}
                     if "gemma" not in target_model.lower():
                         gen_cfg["responseMimeType"] = "application/json"
@@ -538,7 +605,12 @@ class LLMClient:
                         ],
                         "generationConfig": gen_cfg,
                     }
-                    resp = requests.post(url, json=payload, timeout=min(self.timeout, 20))
+                    resp = requests.post(
+                        url,
+                        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                        json=payload,
+                        timeout=min(self.timeout, 20),
+                    )
                     resp.raise_for_status()
                     data = resp.json()
                     content = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -570,9 +642,19 @@ class LLMClient:
 
                 is_transient = status_code in TRANSIENT_HTTP_CODES
                 if is_groq and status_code == 429 and ("tokens per day" in err_body.lower() or "(tpd)" in err_body.lower()):
+                    # Daily quota used up for this model: move only this role (generator or judge) to its next
+                    # configured model and record the switch in telemetry, instead of rotating models every call.
                     _EXHAUSTED_GROQ_MODELS.add(target_model)
-                    remaining_groq = [m for m in groq_fallbacks if m not in _EXHAUSTED_GROQ_MODELS]
-                    if remaining_groq:
+                    replacement = self._next_groq_model(target_model, use_judge_model)
+                    if replacement:
+                        print(f"[LLMClient] Groq daily quota used up for {target_model}; switching to {replacement}.")
+                        if use_judge_model:
+                            self.judge_model = replacement
+                            self.telemetry.active_judge_model = replacement
+                        else:
+                            self.model = replacement
+                            self.telemetry.active_model = replacement
+                        target_model = replacement
                         net_retries_used += 1
                         self.telemetry.network_retries += 1
                         continue
@@ -586,10 +668,6 @@ class LLMClient:
 
                 net_retries_used += 1
                 self.telemetry.network_retries += 1
-                # If rotating immediately to another Groq model bucket on 429/503, avoid sleeping unless all models were tried
-                if is_groq and (net_attempt + 1) % max(1, len(groq_fallbacks)) != 0:
-                    time.sleep(0.25)
-                    continue
                 delay = min(12.0, (2 ** min(net_attempt, 3)) * 1.5 + random.uniform(0.3, 0.8))
                 m_body_wait = re.search(r"try again in\s+(\d+(?:\.\d+)?)s", err_body, flags=re.IGNORECASE)
                 if m_body_wait:

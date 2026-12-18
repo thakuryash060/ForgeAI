@@ -454,9 +454,9 @@ def main() -> None:
     parser.add_argument("--query", "-q", help="Run a single query non-interactively and print JSON output")
     parser.add_argument(
         "--provider",
-        choices=["auto", "gemini", "openai_compatible", "ollama"],
+        choices=["auto", "openai_compatible", "gemini", "ollama"],
         default=None,
-        help="Explicitly choose LLM provider (default: auto = Gemini -> Groq/OpenAI -> Ollama)",
+        help="Explicitly choose LLM provider (default: auto = Groq/OpenAI -> Gemini -> Ollama)",
     )
     parser.add_argument(
         "--offline",

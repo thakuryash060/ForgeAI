@@ -332,9 +332,9 @@ with st.sidebar:
 
     selected_provider = st.selectbox(
         "LLM Provider",
-        ["auto", "gemini", "openai_compatible", "ollama"],
+        ["auto", "openai_compatible", "gemini", "ollama"],
         index=0,
-        help="`auto` probes Gemini -> Groq/OpenAI -> Local Ollama at startup.",
+        help="`auto` probes Groq (`openai_compatible`) -> Gemini -> Local Ollama at startup.",
     )
     offline_flag = st.toggle(
         "Offline Rule Engine (`--offline`)",

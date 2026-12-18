@@ -136,9 +136,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run all ForgeAI demo and regression suites.")
     parser.add_argument(
         "--provider",
-        choices=["auto", "gemini", "openai_compatible", "ollama"],
+        choices=["auto", "openai_compatible", "gemini", "ollama"],
         default=None,
-        help="Explicitly choose LLM provider (default: auto = Gemini -> Groq/OpenAI -> Ollama)",
+        help="Explicitly choose LLM provider (default: auto = Groq/OpenAI -> Gemini -> Ollama)",
     )
     parser.add_argument(
         "--offline",

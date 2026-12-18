@@ -19,6 +19,78 @@ GENERIC_BRIEF_STOPWORDS = {
 }
 
 
+# Leading role description such as "I need an HR policy assistant for shore staff that ..." describes who the
+# agent is, not a capability, so it is stripped before the claim is audited.
+_PREAMBLE_RE = re.compile(
+    r"^(?:i|we)\s+(?:need|want|would like|require)\s+(?:an?\s+)?[^,]*?\b(?:assistant|agent|bot|chatbot|helper)\b"
+    r"[^,]*?\b(?:that|which|who|to)\s+",
+    flags=re.IGNORECASE,
+)
+
+
+def strip_role_preamble(claim_text: str) -> str:
+    """Remove a leading "I need a <role> assistant for <audience> that" phrase, keeping the capability."""
+    stripped = _PREAMBLE_RE.sub("", claim_text.strip(), count=1).strip()
+    return stripped if len(stripped) >= 8 else claim_text.strip()
+
+
+def _stem(token: str) -> str:
+    """Very light plural/verb normalisation so 'penalties' matches 'penalty' and 'times' matches 'time'."""
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
+def normalized_tokens(text: str) -> List[str]:
+    """Tokenize, split hyphenated compounds (e.g. 'late-delivery') and apply light stemming."""
+    out: List[str] = []
+    for tok in tokenize(text):
+        for part in tok.split("-"):
+            if len(part) > 1:
+                out.append(_stem(part))
+    return out
+
+
+def _doc_name_tokens(doc_name: str) -> List[str]:
+    """Tokens from a file name such as 'spares_catalogue.csv' -> ['spare', 'catalogue', 'csv']."""
+    return normalized_tokens(re.sub(r"[_.]", " ", doc_name))
+
+
+def build_corpus_vocab(corpus: IngestedCorpus) -> set:
+    """Normalized vocabulary of every chunk plus every document file name (so 'catalogue CSV' matches a CSV file)."""
+    vocab: set = set()
+    for chunk in corpus.chunks:
+        vocab.update(normalized_tokens(chunk.text))
+        vocab.update(_doc_name_tokens(chunk.doc_name))
+    return vocab
+
+
+def claim_support_metrics(
+    claim_text: str,
+    corpus: IngestedCorpus,
+    corpus_vocab: set,
+    retrieved: list,
+) -> tuple:
+    """
+    Return (corpus term coverage, retrieved-evidence overlap) for a claim.
+    Overlap is measured against the union of the top-k retrieved chunks and their file names, because a
+    single capability (e.g. lead times + late-delivery penalties) can be spread over a CSV row and a PDF clause.
+    """
+    generic = {_stem(w) for w in GENERIC_BRIEF_STOPWORDS}
+    c_tokens = [t for t in normalized_tokens(strip_role_preamble(claim_text)) if t not in generic and len(t) >= 3]
+    if not c_tokens:
+        return 0.0, 0.0
+    coverage = len([t for t in c_tokens if t in corpus_vocab]) / len(c_tokens)
+    evidence_tokens: set = set()
+    for chunk, _score in retrieved:
+        evidence_tokens.update(normalized_tokens(chunk.text))
+        evidence_tokens.update(_doc_name_tokens(chunk.doc_name))
+    overlap = len([t for t in c_tokens if t in evidence_tokens]) / len(c_tokens)
+    return coverage, overlap
+
+
 def extract_atomic_claims_deterministic(brief: str) -> List[str]:
     """
     Decompose a one-paragraph brief into atomic capability claims using clause and conjunction splitting.
@@ -66,34 +138,23 @@ def _audit_claims_from_retrieval(
     Compute deterministic retrieval score and specific domain vocabulary coverage for each claim
     against the actual ingested corpus (no hardcoded marker lists).
     """
-    corpus_vocab = set()
-    for chunk in corpus.chunks:
-        corpus_vocab.update(tokenize(chunk.text))
+    corpus_vocab = build_corpus_vocab(corpus)
 
     audited: List[CapabilityClaim] = []
     for idx, claim_text in enumerate(raw_claims):
         claim_id = f"claim_{idx + 1:02d}"
-        retrieved = corpus.retriever.retrieve(claim_text, top_k=3, hybrid_alpha=0.55, rerank=True)
+        retrieved = corpus.retriever.retrieve(strip_role_preamble(claim_text), top_k=3, hybrid_alpha=0.55, rerank=True)
         top_score = retrieved[0][1] if retrieved else 0.0
         top_sources = list(dict.fromkeys([c.doc_name for c, s in retrieved if s >= min_score_threshold * 0.75]))
         top_snippet = retrieved[0][0].text[:180].replace("\n", " ") if retrieved else ""
 
-        claim_tokens = [
-            t for t in tokenize(claim_text)
-            if t not in GENERIC_BRIEF_STOPWORDS and len(t) >= 3
-        ]
-        matched_tokens = [t for t in claim_tokens if t in corpus_vocab]
-        token_coverage = len(matched_tokens) / max(1, len(claim_tokens))
-
-        # Check bigram/phrase specificity in retrieved top chunk
-        top_chunk_tokens = set(tokenize(retrieved[0][0].text)) if retrieved else set()
-        chunk_overlap = len([t for t in claim_tokens if t in top_chunk_tokens]) / max(1, len(claim_tokens))
+        token_coverage, chunk_overlap = claim_support_metrics(claim_text, corpus, corpus_vocab, retrieved)
 
         if top_score < min_score_threshold or token_coverage < 0.35 or chunk_overlap < 0.25:
             status = "unsupported"
             rationale = (
                 f"Retrieval score ({top_score:.2f} vs threshold {min_score_threshold:.2f}) or domain term "
-                f"coverage ({token_coverage:.0%} in corpus, {chunk_overlap:.0%} in top chunk) is insufficient. "
+                f"coverage ({token_coverage:.0%} in corpus, {chunk_overlap:.0%} in retrieved evidence) is insufficient. "
                 f"The provided documents do not support '{claim_text}'."
             )
             top_sources = []
@@ -219,25 +280,18 @@ def run_groundability_guard(
         return _build_report()
 
     # Re-verify every claim returned by the LLM against actual retrieval scores and corpus term coverage
-    corpus_vocab = set()
-    for chunk in corpus.chunks:
-        corpus_vocab.update(tokenize(chunk.text))
+    corpus_vocab = build_corpus_vocab(corpus)
 
     verified_claims: List[CapabilityClaim] = []
     for idx, llm_claim in enumerate(llm_report.claims):
-        retrieved = corpus.retriever.retrieve(llm_claim.claim_text, top_k=3, hybrid_alpha=0.55, rerank=True)
+        retrieved = corpus.retriever.retrieve(
+            strip_role_preamble(llm_claim.claim_text), top_k=3, hybrid_alpha=0.55, rerank=True
+        )
         real_score = round(retrieved[0][1], 4) if retrieved else 0.0
         real_sources = list(dict.fromkeys([c.doc_name for c, s in retrieved if s >= min_score_threshold * 0.75]))
         real_snippet = retrieved[0][0].text[:180].replace("\n", " ") if retrieved else ""
 
-        c_tokens = [
-            t for t in tokenize(llm_claim.claim_text)
-            if t not in GENERIC_BRIEF_STOPWORDS and len(t) >= 3
-        ]
-        matched = [t for t in c_tokens if t in corpus_vocab]
-        coverage = len(matched) / max(1, len(c_tokens))
-        top_chunk_tokens = set(tokenize(retrieved[0][0].text)) if retrieved else set()
-        chunk_overlap = len([t for t in c_tokens if t in top_chunk_tokens]) / max(1, len(c_tokens))
+        coverage, chunk_overlap = claim_support_metrics(llm_claim.claim_text, corpus, corpus_vocab, retrieved)
 
         status = llm_claim.status
         rationale = llm_claim.rationale
@@ -249,7 +303,7 @@ def run_groundability_guard(
             real_sources = []
             rationale = (
                 f"Downgraded to unsupported by retrieval check (score={real_score:.2f}, "
-                f"corpus term coverage={coverage:.0%}, top-chunk overlap={chunk_overlap:.0%}). {rationale}"
+                f"corpus term coverage={coverage:.0%}, retrieved-evidence overlap={chunk_overlap:.0%}). {rationale}"
             )
 
         verified_claims.append(
