@@ -90,7 +90,7 @@ forgeai/
 |-- demo_data/                  # HR Policy, Modified HR (2027 Rev2), Ship-Spares, Human-Labeled Judge Benchmark
 |-- runs/                       # Complete committed artifacts for both demos, the groundability halt demo, and the regression "what broke" report
 `-- tests/
-    `-- test_forgeai.py         # 16 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
+    `-- test_forgeai.py         # 19 unit & end-to-end integration tests (including an imperfect mocked LLM on a tiny synthetic corpus)
 ```
 
 ---

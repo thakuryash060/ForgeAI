@@ -51,7 +51,7 @@ eval:
 
 optimizer:
   max_iterations: 3
-  early_stop_patience: 1
+  early_stop_patience: 2 # stop after 2 consecutive iterations without a pass-rate gain
   revert_on_regression: true
 
 budget:

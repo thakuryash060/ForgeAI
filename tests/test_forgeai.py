@@ -440,5 +440,86 @@ class TestForgeAI(unittest.TestCase):
         self.assertEqual(extract_json_payload(raw_with_think), '{"questions": []}')
 
 
+    def test_17_groundability_guard_accepts_csv_backed_claims_and_still_flags_real_gaps(self) -> None:
+        """The ship-spares catalogue-lookup and lead-time claims are backed by the CSV and supplier PDF, so they must
+        not be flagged; the HR payroll-tax claim and the ungroundable brief must still be flagged / halted."""
+        from forge.groundability import _audit_claims_from_retrieval, _finalize_groundability_report, extract_atomic_claims_deterministic
+
+        def audit(brief_path: Path, corpus):  # type: ignore[no-untyped-def]
+            brief = brief_path.read_text(encoding="utf-8")
+            claims = _audit_claims_from_retrieval(extract_atomic_claims_deterministic(brief), corpus, 0.18)
+            return claims, _finalize_groundability_report(claims, 0.65)
+
+        sp_claims, sp_report = audit(self.root / "demo_data" / "ship_spares" / "brief.txt", self.sp_corpus)
+        self.assertEqual(sp_report.flagged_gaps, [], [(c.claim_text, c.rationale) for c in sp_claims])
+        self.assertFalse(sp_report.should_halt)
+
+        _, hr_report = audit(self.root / "demo_data" / "hr_policy" / "brief.txt", self.hr_corpus)
+        self.assertEqual(hr_report.flagged_gaps, ["calculate individual payroll income tax deductions"])
+
+        _, bad_report = audit(self.root / "demo_data" / "hr_policy" / "bad_brief_ungroundable.txt", self.hr_corpus)
+        self.assertTrue(bad_report.should_halt)
+
+    def test_18_placeholder_prompt_patch_is_rejected(self) -> None:
+        """A prompt-slot patch that only appends a placeholder adds no real instruction and must be rejected."""
+        agent = AgentDef.model_validate_json(
+            (self.root / "runs" / "ship_spares" / "agent_definition_v1.json").read_text(encoding="utf-8")
+        )
+        old = agent.prompt_slots.citation_rules
+        junk = Patch(
+            iteration=1, dominant_category="prompt_defect", target_field="prompt_slots.citation_rules",
+            old_value=old, new_value=old + ", [key_facts_from_retrieved_documents]", rationale="placeholder",
+        )
+        self.assertIsNone(validate_and_coerce_patch_rules(junk, agent, []))
+        real = Patch(
+            iteration=1, dominant_category="prompt_defect", target_field="prompt_slots.citation_rules",
+            old_value=old,
+            new_value=old + ". Quote every numeric threshold, duration and part number exactly as written in the retrieved chunks.",
+            rationale="real",
+        )
+        self.assertIsNotNone(validate_and_coerce_patch_rules(real, agent, []))
+
+    def test_19_optimizer_loop_keeps_trying_after_a_reverted_patch(self) -> None:
+        """One failed patch must not end the loop: the next iteration tries another field and can keep a gain."""
+        import forge.optimizer as opt
+        from forge.schemas import FailureDiagnosis
+
+        agent = AgentDef.model_validate_json(
+            (self.root / "runs" / "ship_spares" / "agent_definition_v1.json").read_text(encoding="utf-8")
+        )
+
+        def metrics(pass_rate: float, avg: float) -> dict:
+            return {
+                "overall_pass_rate": pass_rate, "train_pass_rate": pass_rate, "holdout_pass_rate": pass_rate,
+                "avg_score": avg, "by_type_pass_rate": {}, "failure_counts": {}, "all_failures": [],
+            }
+
+        evals = iter([([], metrics(0.50, 0.60)), ([], metrics(0.45, 0.55)), ([], metrics(0.60, 0.65)), ([], metrics(0.65, 0.70))])
+        targets = iter(["retrieval.enable_query_rewrite", "retrieval.top_k", "temperature"])
+        values = {"retrieval.enable_query_rewrite": True, "retrieval.top_k": 6, "temperature": 0.0}
+
+        def fake_patch(iteration, agent_def, failures, failure_counts, llm, previously_patched_fields):  # type: ignore[no-untyped-def]
+            target = next(targets)
+            return Patch(
+                iteration=iteration, dominant_category="retrieval_miss", target_field=target,
+                old_value=opt.get_nested_attr(agent_def, target), new_value=values[target], rationale="test",
+            )
+
+        failure = FailureDiagnosis(case_id="case_01", category="retrieval_miss", signal="s", remediation_hint="h")
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(opt, "evaluate_agent_on_evalset", side_effect=lambda *a, **k: next(evals)), \
+                patch.object(opt, "diagnose_iteration_failures", return_value=([failure], {"retrieval_miss": 1})), \
+                patch.object(opt, "propose_targeted_patch", side_effect=fake_patch):
+            final_agent, records, summary = opt.run_critic_optimizer_loop(
+                initial_agent=agent, eval_set=MagicMock(), corpus=MagicMock(), llm=self.llm, run_dir=Path(tmp),
+                max_iterations=3, early_stop_patience=2,
+            )
+
+        self.assertEqual(len(records), 4)
+        self.assertEqual([r.reverted for r in records[1:]], [True, False, False])
+        self.assertEqual(summary["final_pass_rate"], 0.65)
+        self.assertFalse(final_agent.retrieval.enable_query_rewrite)
+        self.assertEqual(final_agent.retrieval.top_k, 6)
+
 if __name__ == "__main__":
     unittest.main()
