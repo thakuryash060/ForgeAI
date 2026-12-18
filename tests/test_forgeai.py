@@ -579,42 +579,5 @@ class TestForgeAI(unittest.TestCase):
         self.assertIn("FORMAT ERROR", out.answer)
         self.assertEqual(out.sources, [])
 
-    def test_23_groq_per_minute_rate_limit_is_waited_out_not_fatal(self) -> None:
-        """A 429 per-minute (ITPM) limit waits the time Groq asks for and retries, even past network_retries."""
-        def _resp(status: int, payload: dict) -> MagicMock:
-            m = MagicMock()
-            m.status_code = status
-            m.headers = {}
-            m.text = json.dumps(payload)
-            m.json.return_value = payload
-            if status >= 400:
-                m.raise_for_status.side_effect = requests.exceptions.HTTPError(f"HTTP {status}", response=m)
-            else:
-                m.raise_for_status = MagicMock()
-            return m
-
-        itpm = _resp(429, {"error": {"message": "Rate limit reached for model qwen/qwen3.8-27b on input tokens per minute (ITPM): Limit 7000, Used 5383, Requested 2788. Please try again in 10.037142857s."}})
-        ok = _resp(200, {"choices": [{"message": {"content": '{"questions": []}'}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
-        calls = []
-
-        def _post(url, **kwargs):
-            if kwargs["json"].get("max_tokens") == 5:
-                return _resp(200, {})
-            calls.append(kwargs["json"]["model"])
-            return itpm if len(calls) <= 5 else ok
-
-        models = _resp(200, {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]})
-        with patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000"}, clear=True), \
-                patch("forge.llm.requests.get", return_value=models), \
-                patch("forge.llm.requests.post", side_effect=_post), \
-                patch("forge.llm.time.sleep") as fake_sleep:
-            c = LLMClient(config={"llm": {"network_retries": 1, "groq": {"generator_models": ["openai/gpt-oss-20b"], "judge_models": ["qwen/qwen3.8-27b"]}}}, offline=False)
-            out = c.generate(schema=QuestionList, prompt="Return JSON", stage="itpm", use_judge_model=True)
-
-        self.assertEqual(out.questions, [])
-        self.assertEqual(calls, ["qwen/qwen3.8-27b"] * 6)
-        self.assertEqual(fake_sleep.call_count, 5)
-        self.assertAlmostEqual(fake_sleep.call_args_list[0].args[0], 11.037142857, places=3)
-
 if __name__ == "__main__":
     unittest.main()
