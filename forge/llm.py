@@ -69,6 +69,25 @@ def _is_daily_quota_error(err_body: str) -> bool:
     return any(marker in body for marker in ("tokens per day", "(tpd)", "requests per day", "(rpd)"))
 
 
+def _rate_limit_wait_seconds(err_body: str, response: Any = None) -> Optional[float]:
+    """Seconds the provider asks us to wait on a per-minute 429 ('try again in 10.03s', '1m2.5s', Retry-After)."""
+    m = re.search(r"try again in\s+(?:(\d+)m)?(\d+(?:\.\d+)?)s", err_body, flags=re.IGNORECASE)
+    if m:
+        return min(70.0, float(m.group(1) or 0) * 60.0 + float(m.group(2)) + 1.0)
+    headers = getattr(response, "headers", None) or {}
+    try:
+        raw = headers.get("Retry-After") or headers.get("retry-after")
+    except Exception:
+        raw = None
+    if raw:
+        m_sec = re.match(r"^\s*(\d+(?:\.\d+)?)", str(raw))
+        if m_sec:
+            return min(70.0, float(m_sec.group(1)) + 1.0)
+    if re.search(r"per minute|\((?:rpm|tpm|itpm|otpm)\)", err_body, flags=re.IGNORECASE):
+        return 20.0
+    return None
+
+
 def m_ok(model_id: str, responds: Optional[Callable[[str], bool]]) -> bool:
     return True if responds is None else responds(model_id)
 
@@ -243,6 +262,8 @@ class LLMClient:
         self.max_retries = int(llm_cfg.get("max_retries", 3))
         self.network_retries = int(llm_cfg.get("network_retries", 4))
         self.timeout = int(llm_cfg.get("timeout_seconds", 180))
+        # Total seconds one call may spend waiting out per-minute rate limits before giving up.
+        self.rate_limit_wait_budget = float(llm_cfg.get("rate_limit_wait_seconds", 240))
         self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
         self._gemini_key_idx: int = 0
@@ -541,7 +562,12 @@ class LLMClient:
         # Groq supports JSON mode; if a model rejects it (400 json_validate_failed) it is turned off for that call below.
         use_json_mode = True
         max_attempts = self.network_retries + 1 + (len(self.groq_generator_models) if is_groq else 0)
-        for net_attempt in range(max_attempts):
+        # Per-minute rate limits (429 with "try again in Ns") are waited out instead of failing the run. They do not
+        # use up `max_attempts`; they are bounded by a total waiting budget per call.
+        rate_wait_total = 0.0
+        net_attempt = -1
+        while net_attempt < max_attempts - 1:
+            net_attempt += 1
             try:
                 if provider == "ollama":
                     url = f"{self.ollama_base_url.rstrip('/')}/api/chat"
@@ -687,6 +713,15 @@ class LLMClient:
                         target_model = replacement
                         net_retries_used += 1
                         self.telemetry.network_retries += 1
+                        continue
+                if status_code == 429 and not _is_daily_quota_error(err_body):
+                    wait_s = _rate_limit_wait_seconds(err_body, exc.response)
+                    if wait_s is not None and rate_wait_total + wait_s <= self.rate_limit_wait_budget:
+                        print(f"[LLMClient] {target_model} per-minute rate limit hit; waiting {wait_s:.0f}s as the provider asks, then retrying.")
+                        time.sleep(wait_s)
+                        rate_wait_total += wait_s
+                        self.telemetry.network_retries += 1
+                        net_attempt -= 1  # waiting out a per-minute window is not a failed attempt
                         continue
                 if provider == "gemini" and len(gemini_keys) > 1 and (is_transient or status_code in {401, 403}):
                     self._gemini_key_idx = (self._gemini_key_idx + 1) % len(gemini_keys)

@@ -31,6 +31,7 @@ llm:
   max_retries: 3
   network_retries: 4
   timeout_seconds: 180
+  rate_limit_wait_seconds: 240 # per call: wait out per-minute 429s (RPM/TPM/ITPM) up to this long before stopping
 
 ingestion:
   default_chunk_size: 600
