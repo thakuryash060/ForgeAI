@@ -204,18 +204,27 @@ def score_case(
             agent_answer=output.answer,
         )
 
-        llm_verdict = llm.generate(
-            schema=_LLMJudgeVerdict,
-            prompt=prompt,
-            stage="judge_faithfulness",
-            use_judge_model=True,
-            temperature=0.0,
-            fallback_fn=lambda: _LLMJudgeVerdict(
+        def _deterministic_verdict() -> _LLMJudgeVerdict:
+            return _LLMJudgeVerdict(
                 paraphrase_fact_match=(det_fact_score >= 0.65),
                 faithfulness_pass=det_faithful,
                 rationale="Deterministic fact & numeric faithfulness verification.",
-            ),
-        )
+            )
+
+        try:
+            llm_verdict = llm.generate(
+                schema=_LLMJudgeVerdict,
+                prompt=prompt,
+                stage="judge_faithfulness",
+                use_judge_model=True,
+                temperature=0.0,
+                fallback_fn=_deterministic_verdict,
+            )
+        except ValueError:
+            # Judge model returned malformed JSON after every repair retry: fall back to the deterministic checks
+            # for this one case (they already decide every hard failure) rather than crashing the run.
+            llm_verdict = _deterministic_verdict()
+            llm_verdict.rationale = "LLM judge returned invalid JSON; scored by deterministic checks only."
 
     final_fact_score = det_fact_score
     if det_fact_score < 0.65 and llm_verdict.paraphrase_fact_match and det_fact_score >= 0.34:

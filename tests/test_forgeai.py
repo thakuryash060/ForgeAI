@@ -7,6 +7,7 @@ and an end-to-end integration run on a tiny unseen corpus with an imperfect mock
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -562,6 +563,17 @@ class TestForgeAI(unittest.TestCase):
         c.judge_model = "qwen/qwen3.8-27b"
         with patch.object(llm_mod, "_EXHAUSTED_GROQ_MODELS", {"openai/gpt-oss-20b"}):
             self.assertEqual(c._next_groq_model("openai/gpt-oss-20b", use_judge_model=False), "qwen/qwen3.8-27b")
+
+    def test_22_small_json_slips_are_repaired_and_a_bad_agent_turn_does_not_crash_the_run(self) -> None:
+        """A stray quote after a number is repaired; a turn that stays invalid becomes a failed turn, not a crash."""
+        raw = '{"answer":"22 days","sources":["leave_and_time_off_policy.pdf"],"refused":false,"confidence":0.95"}'
+        self.assertEqual(json.loads(extract_json_payload(raw))["confidence"], 0.95)
+
+        runner = GenericAgentRunner.from_json_path(self.root / "runs" / "hr_policy" / "agent_definition.json", offline=True)
+        with patch.object(runner.llm, "generate", side_effect=ValueError("invalid JSON after 3 retries")):
+            out = runner.run_turn("How many days of paid annual leave do Band A1-A2 staff get?")
+        self.assertIn("FORMAT ERROR", out.answer)
+        self.assertEqual(out.sources, [])
 
 if __name__ == "__main__":
     unittest.main()
