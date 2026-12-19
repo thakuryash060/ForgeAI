@@ -7,12 +7,13 @@ import json
 import os
 import random
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar
 import requests
 import yaml
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, PrivateAttr, ValidationError
 
 T = TypeVar("T", bound=BaseModel)
 TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
@@ -138,7 +139,9 @@ class LLMTelemetry(BaseModel):
     offline_mode: bool = False
     rate_limit_wait_seconds: float = 0.0
     cached_calls: int = 0
+    memo_hits: int = 0  # identical prompts answered from this run's in-memory memo (no API call, no tokens)
     call_log: List[Dict[str, Any]] = []
+    _lock: Any = PrivateAttr(default_factory=threading.Lock)
 
     def record_call(
         self,
@@ -151,6 +154,22 @@ class LLMTelemetry(BaseModel):
         network_retries_used: int = 0,
         token_source: str = "api_usage",
     ) -> None:
+        with self._lock:  # the judge runs on its own thread, overlapping the agent turns
+            self._record_call(
+                stage, model, prompt_tokens, completion_tokens, latency_ms, retries_used, network_retries_used, token_source
+            )
+
+    def _record_call(
+        self,
+        stage: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        latency_ms: float,
+        retries_used: int,
+        network_retries_used: int,
+        token_source: str,
+    ) -> None:
         self.total_calls += 1
         self.total_prompt_tokens += prompt_tokens
         self.total_completion_tokens += completion_tokens
@@ -159,6 +178,8 @@ class LLMTelemetry(BaseModel):
             self.exact_api_token_calls += 1
         elif token_source == "resume_cache":
             self.cached_calls += 1
+        elif token_source == "memo":
+            self.memo_hits += 1
         else:
             self.estimated_token_calls += 1
         self.total_latency_ms += latency_ms
@@ -284,6 +305,17 @@ class LLMClient:
         # a re-run replays stored responses instead of calling the model again (set by `forge.build --resume`).
         self.response_cache_dir: Optional[Path] = None
         self.resume_from_cache: bool = False
+        # In-run memo: an identical request (same schema, stage, role, temperature and prompt) is answered once per
+        # run. The fix loop re-evaluates every case after each patch, and most prompts do not change between passes
+        # (e.g. a retrieval-threshold patch, or the tournament winner's cases re-run as the baseline), so this avoids
+        # paying the provider's per-minute token limit twice for the same answer. It also makes keep/revert
+        # decisions compare like with like instead of sampling noise.
+        self.memoize: bool = bool(llm_cfg.get("memoize_identical_calls", True))
+        self._memo: Dict[str, str] = {}
+        self._memo_lock = threading.Lock()
+        # Optional progress callback for UIs: called with a dict such as {"event": "llm_call", "stage": ...} or
+        # {"event": "rate_limit_wait", "seconds": ..., "model": ...}. It must never raise into the pipeline.
+        self.progress_hook: Optional[Callable[[Dict[str, Any]], None]] = None
         self.telemetry = LLMTelemetry(offline_mode=self.offline)
         self._resolved_provider: Optional[str] = None
         self._gemini_key_idx: int = 0
@@ -744,6 +776,7 @@ class LLMClient:
                     wait_s = _rate_limit_wait_seconds(err_body, exc.response)
                     if wait_s is not None and rate_wait_total + wait_s <= self.rate_limit_wait_budget:
                         print(f"[LLMClient] {target_model} per-minute rate limit; waiting {wait_s:.0f}s as the provider asks, then retrying.")
+                        self.emit_progress({"event": "rate_limit_wait", "seconds": wait_s, "model": target_model})
                         time.sleep(wait_s)
                         rate_wait_total += wait_s
                         self.telemetry.rate_limit_wait_seconds += wait_s
@@ -781,6 +814,16 @@ class LLMClient:
 
         raise LLMConnectionError(f"LLM provider '{provider}' unreachable: {last_exc}")
 
+    def emit_progress(self, event: Dict[str, Any]) -> None:
+        """Forward a progress event to `progress_hook` (if set); a failing hook never stops the pipeline."""
+        hook = self.progress_hook
+        if hook is None:
+            return
+        try:
+            hook(event)
+        except Exception:
+            pass
+
     def enable_response_cache(self, cache_dir: Path, resume: bool) -> None:
         """Store every validated response under `cache_dir`. With `resume=True`, replay stored responses first;
         without it, start from an empty cache so a later `--resume` replays exactly this run."""
@@ -795,16 +838,22 @@ class LLMClient:
         self.response_cache_dir = cache_dir
         self.resume_from_cache = resume
 
+    @staticmethod
+    def _request_key(
+        schema: Type[BaseModel], prompt: str, stage: str, use_judge_model: bool, temperature: Optional[float]
+    ) -> str:
+        key = json.dumps(
+            [schema.__name__, stage, "judge" if use_judge_model else "generator", temperature, prompt],
+            ensure_ascii=False,
+        )
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+
     def _cache_path(
         self, schema: Type[BaseModel], prompt: str, stage: str, use_judge_model: bool, temperature: Optional[float]
     ) -> Optional[Path]:
         if self.response_cache_dir is None:
             return None
-        key = json.dumps(
-            [schema.__name__, stage, "judge" if use_judge_model else "generator", temperature, prompt],
-            ensure_ascii=False,
-        )
-        return self.response_cache_dir / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".json")
+        return self.response_cache_dir / (self._request_key(schema, prompt, stage, use_judge_model, temperature) + ".json")
 
     def generate(
         self,
@@ -846,6 +895,21 @@ class LLMClient:
             )
             return result
 
+        memo_key = self._request_key(schema, prompt, stage, use_judge_model, temperature) if self.memoize else None
+        if memo_key is not None:
+            with self._memo_lock:
+                memo_json = self._memo.get(memo_key)
+            if memo_json is not None:
+                self.telemetry.record_call(
+                    stage=stage,
+                    model=f"{target_model} (identical request earlier in this run)",
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    latency_ms=0.0,
+                    token_source="memo",
+                )
+                return schema.model_validate_json(memo_json)
+
         cache_path = self._cache_path(schema, prompt, stage, use_judge_model, temperature)
         if cache_path is not None and self.resume_from_cache and cache_path.exists():
             try:
@@ -858,6 +922,9 @@ class LLMClient:
                     latency_ms=0.0,
                     token_source="resume_cache",
                 )
+                if memo_key is not None:
+                    with self._memo_lock:
+                        self._memo[memo_key] = cached_obj.model_dump_json()
                 return cached_obj
             except Exception:
                 pass  # unreadable cache entry: fall through to a live call
@@ -869,6 +936,7 @@ class LLMClient:
         acc_completion_tokens = 0
         got_api_usage = False
 
+        self.emit_progress({"event": "llm_call", "stage": stage, "judge": use_judge_model})
         for attempt in range(self.max_retries + 1):
             try:
                 raw_output, api_p_tok, api_c_tok, _ = self._call_raw_provider(
@@ -887,6 +955,9 @@ class LLMClient:
                     acc_completion_tokens += max(1, len(cleaned_json) // 4)
 
                 parsed_obj = schema.model_validate_json(cleaned_json)
+                if memo_key is not None:
+                    with self._memo_lock:
+                        self._memo[memo_key] = parsed_obj.model_dump_json()
                 if cache_path is not None:
                     try:
                         cache_path.parent.mkdir(parents=True, exist_ok=True)

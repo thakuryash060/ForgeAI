@@ -155,6 +155,11 @@ python -m forge.run_all_demos
 python -m forge.build --brief demo_data/hr_policy/brief.txt --docs demo_data/hr_policy/docs --out runs/hr_policy --auto --resume
 ```
 
+**Build speed and quick demo builds.** On the Groq free tier the build is limited by each model's per-minute token limit, not by compute, so ForgeAI spends fewer tokens instead of waiting more: an identical request is answered only once per run (the fix loop re-evaluates every case after each patch, and many prompts do not change between passes); the judge scores each case on a second thread while the agent answers the next one, so the generator's and the judge's separate per-minute limits are used at the same time; and the 26-case judge calibration is stored per judge model and reused by later builds. For a live demo, `--quick` (or the **Quick demo build** toggle in the UI, on by default) runs every stage with 12 eval cases, no prompt tournament and one fix round (settings under `quick_build` in `config.yaml`); its report states that it was a quick build. The full build (no flag, toggle off) is the complete pipeline with >= 20 cases, the tournament and up to 3 fix rounds. The UI shows the current stage, cases done, model calls and any rate-limit wait while it runs.
+```bash
+python -m forge.build --brief demo_data/hr_policy/brief.txt --docs demo_data/hr_policy/docs --out runs/hr_quick --auto --quick
+```
+
 **Budget and holdout.** `budget.max_wall_clock_seconds` covers the whole pipeline. A fix-loop iteration only starts if its expected time (the slowest evaluation pass so far) still fits, otherwise the loop stops early and the report says why. The report also shows how much time went to provider rate-limit waits. Fix-loop patches are kept or reverted on **train** cases only, and holdout cases are scored every iteration as an independent check that never drives a decision.
 
 ### D. Chat with Any Generated Agent (Including the Refusal Test)

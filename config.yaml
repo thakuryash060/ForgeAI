@@ -32,6 +32,12 @@ llm:
   network_retries: 4
   timeout_seconds: 180
   rate_limit_wait_seconds: 300 # per call: wait out per-minute 429s (RPM/TPM/ITPM) as long as the provider asks, up to this total
+  # Speed: answer an identical request (same prompt, stage, role, temperature) only once per run. The fix loop
+  # re-evaluates every case after each patch and most prompts do not change between passes.
+  memoize_identical_calls: true
+  # Speed: hand each case to the judge as soon as the agent answers it, on a second thread. Generator and judge are
+  # different Groq models with separate per-minute token limits, so both limits are used at the same time.
+  overlap_agent_and_judge: true
 
 ingestion:
   default_chunk_size: 600
@@ -70,3 +76,13 @@ budget:
   # a fix-loop iteration is only started if it is expected to finish inside this budget.
   max_wall_clock_seconds: 1800
   min_score_delta_to_continue: 0.01
+
+# Quick demo build (UI "Quick demo build" toggle or `python -m forge.build --quick`). Every stage still runs and the
+# report says it was a quick build; the full build (above settings) is the complete assignment pipeline.
+quick_build:
+  min_total_cases: 12
+  target_answerable: 6
+  target_refuse: 3
+  target_edge: 3
+  max_iterations: 1 # one critic-optimizer fix round (no prompt tournament in quick builds)
+  max_wall_clock_seconds: 420

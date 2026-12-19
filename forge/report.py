@@ -63,6 +63,7 @@ def generate_honest_report(
     llm: LLMClient,
     tournament_summary: Optional[List[Dict[str, Any]]] = None,
     baseline_comparison: Optional[Dict[str, Any]] = None,
+    build_mode: str = "full",
 ) -> Tuple[Dict[str, Any], str]:
     """
     Produce `scorecard.json` and `report.md` from logged execution data (never freely hallucinated by the LLM).
@@ -74,7 +75,7 @@ def generate_honest_report(
        lags train pass rate by `>= 15%`, listing every failed holdout case and why it failed).
     5. Human-Labeled Judge Benchmark accuracy alongside the 6 built-in calibration cases.
     """
-    calibration = run_judge_calibration(llm)
+    calibration = run_judge_calibration(llm, allow_live=(build_mode != "quick"))
     sabotage = run_sabotage_sanity_check(eval_set, corpus, llm)
     final_iter = iterations[-1]
 
@@ -132,6 +133,7 @@ def generate_honest_report(
             }
             for it in iterations
         ],
+        "build_mode": build_mode,
         "judge_calibration": calibration,
         "sabotage_sanity_check": sabotage,
         "telemetry": {
@@ -153,6 +155,7 @@ def generate_honest_report(
             "network_retries": llm.telemetry.network_retries,
             "rate_limit_wait_seconds": round(llm.telemetry.rate_limit_wait_seconds, 1),
             "resumed_cached_calls": llm.telemetry.cached_calls,
+            "memoized_identical_calls": llm.telemetry.memo_hits,
             "patch_selection_split": loop_summary.get("patch_selection_split", "train"),
             "early_stopped": loop_summary.get("early_stopped", False),
             "early_stop_reason": loop_summary.get("early_stop_reason", ""),
@@ -168,6 +171,13 @@ def generate_honest_report(
         "",
         "## 1. Executive Summary & Telemetry",
         f"- **Brief:** {reqs.brief}",
+        (
+            f"- **Build Mode:** `quick` — a fast demo build ({len(eval_set.cases)} eval cases, no prompt tournament, "
+            "1 fix-loop iteration, stored or deterministic judge calibration). Run a full build for the >= 20-case "
+            "benchmark and the complete fix loop."
+            if build_mode == "quick"
+            else "- **Build Mode:** `full`"
+        ),
         f"- **LLM Provider & Model:** `{llm.telemetry.active_provider}` / `{llm.telemetry.active_model}` "
         f"(Judge Model: `{llm.telemetry.active_judge_model}` | Offline Mode: `{llm.telemetry.offline_mode}`)",
         f"- **Baseline Pass Rate (Iteration 0):** `{iterations[0].overall_pass_rate:.1%}`",
@@ -176,7 +186,8 @@ def generate_honest_report(
         f"- **Attached Tools:** `{final_agent.tools if final_agent.tools else '[] (None — strict tool hygiene enforced)'}`",
         f"- **Judge Accuracy (Combined {calibration.get('total_cases', 0)} Cases):** `{calibration['judge_accuracy']:.1%}` "
         f"(Built-in 6-Case Sanity: `{calibration.get('synthetic_6_case_accuracy', 1.0):.1%}` | "
-        f"{human_bench.get('total_human_labeled_cases', 0)}-Case Human-Labeled Benchmark: `{human_bench.get('human_agreement_accuracy', 0.0):.1%}`)",
+        f"{human_bench.get('total_human_labeled_cases', 0)}-Case Human-Labeled Benchmark: `{human_bench.get('human_agreement_accuracy', 0.0):.1%}`; "
+        f"judge used: {calibration.get('judge_mode', 'n/a')})",
         f"- **Context-Removal Sabotage Test:** Pass rate drops from `{final_iter.overall_pass_rate:.1%}` to "
         f"`{sabotage['sabotaged_pass_rate']:.1%}` when retrieved context is removed (`{'PASSED' if sabotage['sanity_check_passed'] else 'FAILED'}`)",
         f"- **Budget & Early-Stop Status:** `{llm.telemetry.total_tokens:,}` / `{loop_summary.get('max_tokens_budget', 500000):,}` tokens used "

@@ -79,7 +79,9 @@ def run_prompt_tournament(
     results_by_var: Dict[str, List[Any]] = {}
     summary: List[Dict[str, Any]] = []
     for var_name, cand in zip(variants, candidates):
-        res, _ = evaluate_agent_on_evalset(cand, EvalSet(cases=round1), corpus, llm)
+        res, _ = evaluate_agent_on_evalset(
+            cand, EvalSet(cases=round1), corpus, llm, label=f"Tournament round 1: {var_name}"
+        )
         results_by_var[var_name] = list(res)
         entry = _tournament_entry(var_name, cand, res, len(round1))
         entry["rounds"] = 1
@@ -91,7 +93,9 @@ def run_prompt_tournament(
         leaders = [e for e in ranked if ranked[0]["composite_score"] - e["composite_score"] < tie_margin]
         for entry in leaders:
             cand = candidates[variants.index(entry["variant"])]
-            res, _ = evaluate_agent_on_evalset(cand, EvalSet(cases=round2), corpus, llm)
+            res, _ = evaluate_agent_on_evalset(
+                cand, EvalSet(cases=round2), corpus, llm, label=f"Tournament round 2: {entry['variant']}"
+            )
             results_by_var[entry["variant"]].extend(res)
             updated = _tournament_entry(entry["variant"], cand, results_by_var[entry["variant"]], len(round1) + len(round2))
             updated["rounds"] = 2
@@ -363,6 +367,8 @@ def run_forge_pipeline(
     provider: Optional[str] = None,
     input_fn: Callable[[str], str] = input,
     resume: bool = False,
+    build_mode: str = "full",
+    progress: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """
     Execute the complete ForgeAI factory pipeline end-to-end.
@@ -377,10 +383,25 @@ def run_forge_pipeline(
     4. Agent Generator (+ Optional Prompt Tournament that returns the winning candidate)
     5. Critic-Optimizer Loop (max 3 iterations, LLM-proposed + rule-checked surgical patches, regression guard, budget enforcement)
     6. Honest Report & Scorecard Generation (+ Human-Labeled Judge Calibration & Sabotage/High-Score Checks)
+
+    `build_mode="quick"` is a fast demo build (settings under `quick_build` in config.yaml): a smaller eval set,
+    no prompt tournament, one fix-loop iteration and a stored (or deterministic) judge calibration. Every stage
+    still runs and is reported; the report states that it was a quick build. `build_mode="full"` (default) is the
+    complete assignment pipeline.
+    `progress` (optional) receives dict events: {"event": "stage", "index", "total", "label"}, {"event": "case",
+    "label", "done", "total"}, {"event": "llm_call", "stage"}, {"event": "rate_limit_wait", "seconds", "model"}.
     """
     pipeline_start = time.perf_counter()
     cfg = load_config(config_path)
     llm = LLMClient(cfg, offline=offline, provider=provider)
+    llm.progress_hook = progress
+    quick = build_mode == "quick"
+    quick_cfg = cfg.get("quick_build", {}) or {}
+    if quick:
+        enable_tournament = False
+
+    def _stage(index: int, label: str) -> None:
+        llm.emit_progress({"event": "stage", "index": index, "total": 6, "label": label})
     out_dir = Path(run_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     if not llm.offline:
@@ -390,6 +411,7 @@ def run_forge_pipeline(
             print(f"[ForgeAI] Resuming: replaying saved model responses from {cache_root / out_dir.name}")
 
     print(f"[ForgeAI 0/6] Ingesting documents from: {docs_folder}")
+    _stage(0, "Ingesting documents")
     ing_cfg = cfg.get("ingestion", {})
     corpus = ingest_folder(
         folder_path=docs_folder,
@@ -411,6 +433,7 @@ def run_forge_pipeline(
         print("[ForgeAI 1-2/6] Loaded user-approved Requirements from Human Checkpoint.")
     else:
         print("[ForgeAI 1/6] Running Groundability Guard...")
+        _stage(1, "Groundability Guard")
         gr_cfg = cfg.get("groundability", {})
         groundability = run_groundability_guard(
             brief=brief,
@@ -426,6 +449,7 @@ def run_forge_pipeline(
         )
 
         print(f"[ForgeAI 2/6] Running Intake Interviewer (mode={mode})...")
+        _stage(2, "Intake Interviewer")
         reqs = run_intake_interviewer(
             brief=brief,
             corpus=corpus,
@@ -473,8 +497,13 @@ def run_forge_pipeline(
             return {"status": "aborted_at_checkpoint", "run_dir": str(out_dir)}
         reqs = Requirements.model_validate_json((out_dir / "requirements.json").read_text(encoding="utf-8"))
 
-    print("[ForgeAI 3/6] Auto-generating frozen Evaluation Benchmark (>= 20 cases)...")
-    ev_cfg = cfg.get("eval", {})
+    ev_cfg = dict(cfg.get("eval", {}))
+    if quick:
+        for key in ("min_total_cases", "target_answerable", "target_refuse", "target_edge"):
+            if key in quick_cfg:
+                ev_cfg[key] = quick_cfg[key]
+    print(f"[ForgeAI 3/6] Auto-generating frozen Evaluation Benchmark (>= {int(ev_cfg.get('min_total_cases', 20))} cases)...")
+    _stage(3, f"Generating eval cases (>= {int(ev_cfg.get('min_total_cases', 20))})")
     eval_set = generate_eval_set(
         corpus=corpus,
         reqs=reqs,
@@ -489,6 +518,7 @@ def run_forge_pipeline(
     print(f"  -> Generated {len(eval_set.cases)} validated test cases.")
 
     print("[ForgeAI 4/6] Generating Declarative Agent Definition...")
+    _stage(4, "Prompt tournament (3 candidates)" if enable_tournament else "Generating the agent definition")
     tournament_summary: Optional[List[Dict[str, Any]]] = None
     if enable_tournament:
         initial_agent, tournament_summary = run_prompt_tournament(
@@ -505,9 +535,13 @@ def run_forge_pipeline(
     (out_dir / "agent_definition_v1.json").write_text(initial_agent.model_dump_json(indent=2), encoding="utf-8")
     print(f"  -> Drafted '{initial_agent.agent_name}' with tools={initial_agent.tools}.")
 
-    print("[ForgeAI 5/6] Executing Critic–Optimizer Self-Improvement Loop (max 3 iterations)...")
-    opt_cfg = cfg.get("optimizer", {})
-    bud_cfg = cfg.get("budget", {})
+    opt_cfg = dict(cfg.get("optimizer", {}))
+    bud_cfg = dict(cfg.get("budget", {}))
+    if quick:
+        opt_cfg["max_iterations"] = int(quick_cfg.get("max_iterations", 1))
+        bud_cfg["max_wall_clock_seconds"] = float(quick_cfg.get("max_wall_clock_seconds", bud_cfg.get("max_wall_clock_seconds", 1800)))
+    print(f"[ForgeAI 5/6] Executing Critic–Optimizer Self-Improvement Loop (max {int(opt_cfg.get('max_iterations', 3))} iterations)...")
+    _stage(5, f"Critic-optimizer fix loop (max {int(opt_cfg.get('max_iterations', 3))} iterations)")
     final_agent, iterations, loop_summary = run_critic_optimizer_loop(
         initial_agent=initial_agent,
         eval_set=eval_set,
@@ -551,6 +585,7 @@ def run_forge_pipeline(
 
     loop_summary["pipeline_wall_clock_seconds"] = round(time.perf_counter() - pipeline_start, 2)
     print("[ForgeAI 6/6] Generating Honest Report & Calibrated Scorecard...")
+    _stage(6, "Writing the honest report")
     scorecard, report_md = generate_honest_report(
         run_dir=out_dir,
         reqs=reqs,
@@ -562,6 +597,7 @@ def run_forge_pipeline(
         llm=llm,
         tournament_summary=tournament_summary,
         baseline_comparison=baseline_comparison,
+        build_mode=build_mode,
     )
     print(f"  -> Completed in {loop_summary['pipeline_wall_clock_seconds']:.1f}s! Artifacts written to: {out_dir}")
     return {
@@ -586,6 +622,11 @@ def main() -> None:
     parser.add_argument("--interactive", action="store_true", help="Run interactive CLI intake dialogue")
     parser.add_argument("--checkpoint", action="store_true", help="Enable Human Checkpoint after requirements stage")
     parser.add_argument("--no-tournament", action="store_true", help="Disable Prompt Tournament")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Quick demo build: smaller eval set, no tournament, 1 fix-loop iteration (settings under quick_build in config.yaml)",
+    )
     parser.add_argument(
         "--resume",
         action="store_true",
@@ -645,6 +686,7 @@ def main() -> None:
         offline=args.offline,
         provider=args.provider,
         resume=args.resume,
+        build_mode="quick" if args.quick else "full",
     )
 
 

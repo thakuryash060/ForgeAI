@@ -673,7 +673,11 @@ def generate_eval_set(
 
     # 3a. Cross-document cases: linked chunk pairs from two documents; the LLM writes one question that needs both,
     # and rules check that the expected facts include at least one verified fact from EACH chunk.
-    for chunk_a, chunk_b, links in find_linked_chunk_pairs(chunks, max_pairs=3):
+    # The default (target_edge >= 5) keeps 3 cross-document + 2 boundary + 1 adversarial case; quick builds with a
+    # smaller edge target scale the first two down so fewer generation calls are made.
+    n_cross_pairs = 3 if target_edge >= 5 else max(1, target_edge - 2)
+    n_boundary = 2 if target_edge >= 5 else 1
+    for chunk_a, chunk_b, links in find_linked_chunk_pairs(chunks, max_pairs=n_cross_pairs):
         doc_a, doc_b = chunk_a.doc_name, chunk_b.doc_name
         facts_a = _focused_facts(chunk_a, links)[:2]
         facts_b = _focused_facts(chunk_b, links)[:2]
@@ -741,7 +745,7 @@ def generate_eval_set(
         )
 
     # 3b. Ambiguous / boundary condition edge cases (2 cases from tail/mid chunks, LLM-generated & rule-checked)
-    boundary_chunks = [chunks[-1], chunks[len(chunks) // 2]]
+    boundary_chunks = [chunks[-1], chunks[len(chunks) // 2]][:n_boundary]
     for b_idx, b_chunk in enumerate(boundary_chunks):
         b_q, b_facts = extract_key_facts_from_chunk(b_chunk)
         det_ambig_q = (
