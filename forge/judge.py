@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -521,8 +522,28 @@ def run_human_labeled_judge_benchmark(llm: Optional[LLMClient] = None) -> Dict[s
 _CALIBRATION_CACHE: Dict[Tuple[bool, str, str], Dict[str, Any]] = {}
 
 
-def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
+def _calibration_disk_path(llm: LLMClient) -> Optional[Path]:
+    """Live calibration results are stored per (provider, judge model, benchmark file, judge prompt), so the 26
+    calibration judge calls are paid once per judge model instead of once per build."""
+    try:
+        root = Path(__file__).resolve().parent.parent
+        bench = (root / "demo_data" / "human_labeled_judge_benchmark.json").read_bytes()
+        prompt = load_prompt_template("judge_faithfulness.txt").encode("utf-8")
+        src = Path(__file__).read_bytes()
+    except Exception:
+        return None
+    digest = hashlib.sha256(
+        b"|".join([llm.telemetry.active_provider.encode(), llm.judge_model.encode(), bench, prompt, src])
+    ).hexdigest()[:24]
+    cache_dir = Path(llm.config.get("ingestion", {}).get("cache_dir", ".forge_cache")) / "judge_calibration"
+    return cache_dir / f"{digest}.json"
+
+
+def run_judge_calibration(llm: Optional[LLMClient] = None, allow_live: bool = True) -> Dict[str, Any]:
     """
+    `allow_live=False` (quick builds): reuse a stored live calibration for this judge model if one exists,
+    otherwise run the calibration with the deterministic judge layer only and label the result as such.
+    
     Phase 7 Differentiator:
     1. Built-in 6-case synthetic sanity calibration suite.
     2. 20-case Human-Labeled Judge Benchmark (`demo_data/human_labeled_judge_benchmark.json`) reporting
@@ -532,6 +553,23 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
     cache_key = (active_llm.offline, active_llm.telemetry.active_provider, active_llm.judge_model)
     if not active_llm.offline and cache_key in _CALIBRATION_CACHE:
         return _CALIBRATION_CACHE[cache_key]
+    disk_path = _calibration_disk_path(active_llm) if not active_llm.offline else None
+    if disk_path is not None and disk_path.exists():
+        try:
+            stored = json.loads(disk_path.read_text(encoding="utf-8"))
+            stored["judge_mode"] = f"live judge `{active_llm.judge_model}` (stored result from an earlier build)"
+            _CALIBRATION_CACHE[cache_key] = stored
+            return stored
+        except Exception:
+            pass
+    if not active_llm.offline and not allow_live:
+        quick = run_judge_calibration(LLMClient(config=active_llm.config, offline=True))
+        quick = dict(quick)
+        quick["judge_mode"] = (
+            "deterministic checks only (quick build: the live judge calibration was skipped to save time; "
+            "a full build measures it once per judge model and later builds reuse it)"
+        )
+        return quick
 
     dummy_chunk = DocumentChunk(
         chunk_id="policy.pdf#chunk_0",
@@ -687,8 +725,17 @@ def run_judge_calibration(llm: Optional[LLMClient] = None) -> Dict[str, Any]:
         "human_labeled_benchmark": human_bench,
         "details": details,
     }
+    result["judge_mode"] = (
+        "deterministic checks only (offline)" if active_llm.offline else f"live judge `{active_llm.judge_model}`"
+    )
     if not active_llm.offline:
         _CALIBRATION_CACHE[cache_key] = result
+        if disk_path is not None:
+            try:
+                disk_path.parent.mkdir(parents=True, exist_ok=True)
+                disk_path.write_text(json.dumps(result), encoding="utf-8")
+            except Exception:
+                pass
     return result
 
 

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 import pandas as pd
 import streamlit as st
@@ -229,6 +231,56 @@ def _folder_doc_stats(folder_str: str) -> str:
     files = [p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")]
     exts = sorted({p.suffix.lower() or "no-ext" for p in files})
     return f"{len(files)} file(s) ({', '.join(exts) if exts else 'empty'})"
+
+
+def _build_progress_hook(status_box: Any) -> Tuple[Callable[[Dict[str, Any]], None], Callable[[], None]]:
+    """Live build progress for `run_forge_pipeline(progress=...)`: current stage, cases done in the current
+    evaluation pass, model calls made, and any wait for the provider's per-minute rate limit.
+    Events can come from the judge thread; Streamlit elements are only updated from the script's own thread."""
+    bar = status_box.progress(0.0, text="Starting...")
+    line = status_box.empty()
+    state: Dict[str, Any] = {
+        "stage": "Starting", "index": 0, "total": 6, "case_label": "", "done": 0, "cases": 0,
+        "calls": 0, "judge_calls": 0, "wait": "", "t0": time.perf_counter(),
+    }
+    script_thread = threading.current_thread()  # Streamlit runs each script run on its own (non-main) thread
+
+    def _render() -> None:
+        if threading.current_thread() is not script_thread:
+            return
+        frac = state["index"] / max(1, state["total"])
+        if state["cases"]:
+            frac += (state["done"] / state["cases"]) / max(1, state["total"])
+        elapsed = time.perf_counter() - state["t0"]
+        bar.progress(min(1.0, frac), text=f"Stage {state['index']}/{state['total']}: {state['stage']}")
+        parts = [f"⏱ {elapsed:.0f}s", f"{state['calls']} agent/generator calls", f"{state['judge_calls']} judge calls"]
+        if state["case_label"] and state["cases"]:
+            parts.insert(1, f"{state['case_label']}: {state['done']}/{state['cases']} cases")
+        if state["wait"]:
+            parts.append(state["wait"])
+        line.caption(" · ".join(parts))
+
+    def hook(event: Dict[str, Any]) -> None:
+        kind = event.get("event")
+        if kind == "stage":
+            state.update(stage=event.get("label", ""), index=int(event.get("index", 0)), total=int(event.get("total", 6)))
+            state.update(case_label="", done=0, cases=0)
+            status_box.update(label=f"Building agent: {state['stage']}...", expanded=True)
+        elif kind == "case":
+            state.update(case_label=event.get("label", ""), done=int(event.get("done", 0)), cases=int(event.get("total", 0)))
+        elif kind == "llm_call":
+            state["judge_calls" if event.get("judge") else "calls"] += 1
+            state["wait"] = ""
+        elif kind == "rate_limit_wait":
+            state["wait"] = f"⏳ waiting {float(event.get('seconds', 0)):.0f}s for the provider's per-minute limit ({event.get('model', '')})"
+        _render()
+
+    def finish() -> None:
+        bar.progress(1.0, text="Done")
+        state["wait"] = ""
+        _render()
+
+    return hook, finish
 
 
 def _render_build_result(result: Dict[str, Any]) -> None:
@@ -494,8 +546,18 @@ with tab_factory:
             out_input = p_col2.text_input("Output Run Directory", value=default_out)
             st.caption(f"📂 Active corpus: `{_folder_doc_stats(docs_input)}`")
 
+            quick_build = st.toggle(
+                "⚡ Quick demo build (about 3-5 min on Groq free tier)",
+                value=True,
+                help=(
+                    "Quick: 12 eval cases, no prompt tournament, 1 fix-loop round, stored or deterministic judge "
+                    "calibration. Every stage still runs and the report says it was a quick build. "
+                    "Turn off for the full build (>= 20 cases, tournament, up to 3 fix rounds), which takes "
+                    "roughly 10-20 min on the Groq free tier because of its per-minute token limits."
+                ),
+            )
             opt_c1, opt_c2 = st.columns(2)
-            enable_tourney = opt_c1.checkbox("3x Prompt Tournament", value=True)
+            enable_tourney = opt_c1.checkbox("3x Prompt Tournament", value=True, disabled=quick_build)
             use_ui_checkpoint = opt_c2.checkbox("Pause at Human Checkpoint", value=True)
 
     resolved_docs_path = str(_resolve_workspace_path(docs_input))
@@ -605,17 +667,24 @@ with tab_factory:
                         st.session_state["checkpoint_reqs"] = cp_reqs.model_dump()
 
                         try:
-                            with st.spinner("Running Eval Generator -> Prompt Tournament -> Critic–Optimizer Loop -> Honest Report..."):
+                            with st.status(
+                                f"Building agent ({'quick demo' if quick_build else 'full'} build)...", expanded=True
+                            ) as build_status:
+                                progress_hook, progress_done = _build_progress_hook(build_status)
                                 result = run_forge_pipeline(
                                     brief=cp_reqs.brief,
                                     docs_folder=st.session_state["checkpoint_docs"],
                                     run_dir=st.session_state["checkpoint_out"],
                                     mode="auto",
-                                    enable_tournament=st.session_state["checkpoint_tourney"],
+                                    enable_tournament=enable_tourney and not quick_build,
                                     approved_requirements=cp_reqs,
                                     offline=offline_flag,
                                     provider=selected_provider,
+                                    build_mode="quick" if quick_build else "full",
+                                    progress=progress_hook,
                                 )
+                                progress_done()
+                                build_status.update(label="Build finished", state="complete")
                             st.session_state["last_build_result"] = result
                             st.rerun()
                         except LLMConnectionError as exc:
@@ -623,16 +692,23 @@ with tab_factory:
     else:
         if act_col1.button("🚀 Run ForgeAI Factory Unattended", type="primary", use_container_width=True):
             try:
-                with st.spinner("Running Ingestion -> Groundability Guard -> Intake -> Generator -> Evals -> Critic-Optimizer Loop..."):
+                with st.status(
+                    f"Building agent ({'quick demo' if quick_build else 'full'} build)...", expanded=True
+                ) as build_status:
+                    progress_hook, progress_done = _build_progress_hook(build_status)
                     result = run_forge_pipeline(
                         brief=brief_input,
                         docs_folder=resolved_docs_path,
                         run_dir=resolved_out_path,
                         mode="auto",
-                        enable_tournament=enable_tourney,
+                        enable_tournament=enable_tourney and not quick_build,
                         offline=offline_flag,
                         provider=selected_provider,
+                        build_mode="quick" if quick_build else "full",
+                        progress=progress_hook,
                     )
+                    progress_done()
+                    build_status.update(label="Build finished", state="complete")
                 st.session_state["last_build_result"] = result
                 st.rerun()
             except LLMConnectionError as exc:

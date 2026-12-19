@@ -6,6 +6,7 @@ import copy
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -398,16 +399,57 @@ def evaluate_agent_on_evalset(
     eval_set: EvalSet,
     corpus: IngestedCorpus,
     llm: LLMClient,
+    label: str = "Evaluating",
 ) -> Tuple[List[JudgeResult], Dict[str, Any]]:
-    """Run `GenericAgentRunner` on every case in `eval_set` and compute aggregate scorecard metrics."""
+    """Run `GenericAgentRunner` on every case in `eval_set` and compute aggregate scorecard metrics.
+
+    With a live hosted model, each case is handed to the judge as soon as the agent has answered it, on a second
+    thread. The agent (generator model) and the judge (a different model) have separate per-minute token limits on
+    Groq, so overlapping them uses both limits at once instead of one after the other. With a local Ollama model or
+    the offline engine everything runs in order on one thread (one local model at a time). Results keep case order.
+    """
     runner = GenericAgentRunner(agent_def=agent_def, corpus=corpus, llm=llm)
-    # Two-phase execution keeps the generator model warm for all agent turns first,
-    # then keeps the secondary judge model warm for all scoring calls (avoiding per-case model swaps).
-    outputs = [runner.run_turn(case.question) for case in eval_set.cases]
-    results: List[JudgeResult] = [
-        score_case(case=case, output=agent_out, corpus=corpus, llm=llm)
-        for case, agent_out in zip(eval_set.cases, outputs)
-    ]
+    cases = list(eval_set.cases)
+    n_cases = len(cases)
+    done = [0]
+
+    def _judge(case: Any, agent_out: Any) -> JudgeResult:
+        res = score_case(case=case, output=agent_out, corpus=corpus, llm=llm)
+        done[0] += 1
+        llm.emit_progress({"event": "case", "label": label, "done": done[0], "total": n_cases})
+        return res
+
+    overlap = (
+        not llm.offline
+        and n_cases > 1
+        and bool(llm.config.get("llm", {}).get("overlap_agent_and_judge", True))
+        and llm.resolve_provider() in ("openai_compatible", "gemini")
+    )
+    llm.emit_progress({"event": "case", "label": label, "done": 0, "total": n_cases})
+    if not overlap:
+        outputs = [runner.run_turn(case.question) for case in cases]
+        results: List[JudgeResult] = [_judge(case, agent_out) for case, agent_out in zip(cases, outputs)]
+    else:
+        judge_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="forge-judge")
+        try:
+            futures = []
+            for case in cases:
+                agent_out = runner.run_turn(case.question)
+                futures.append(judge_pool.submit(_judge, case, agent_out))
+                failed = next((f for f in futures if f.done() and f.exception() is not None), None)
+                if failed is not None:
+                    failed.result()  # re-raise a judge error (e.g. daily quota) now instead of after every turn
+            results = []
+            for fut in futures:
+                while True:
+                    try:
+                        results.append(fut.result(timeout=2.0))
+                        break
+                    except FutureTimeout:
+                        llm.emit_progress({"event": "tick"})  # lets a UI on the main thread refresh while waiting
+        finally:
+            # On an error, drop queued judge calls instead of spending quota on a run that is stopping.
+            judge_pool.shutdown(wait=True, cancel_futures=True)
 
     total = max(1, len(results))
     passed_all = sum(1 for r in results if r.passed)
@@ -499,7 +541,9 @@ def run_critic_optimizer_loop(
     non_improving_streak = 0
 
     eval_t0 = time.perf_counter()
-    base_results, base_metrics = evaluate_agent_on_evalset(current_agent, eval_set, corpus, llm)
+    base_results, base_metrics = evaluate_agent_on_evalset(
+        current_agent, eval_set, corpus, llm, label="Fix loop: baseline evaluation"
+    )
     slowest_eval_sec = time.perf_counter() - eval_t0
     iter0_record = IterationRecord(
         iteration=0,
@@ -573,7 +617,10 @@ def run_critic_optimizer_loop(
             )
 
         eval_t0 = time.perf_counter()
-        cand_results, cand_metrics = evaluate_agent_on_evalset(candidate_agent, eval_set, eval_corpus, llm)
+        cand_results, cand_metrics = evaluate_agent_on_evalset(
+            candidate_agent, eval_set, eval_corpus, llm,
+            label=f"Fix loop: iteration {it}/{max_iterations} (patch on {patch.target_field})",
+        )
         slowest_eval_sec = max(slowest_eval_sec, time.perf_counter() - eval_t0)
 
         # Patch selection uses TRAIN cases only; holdout results are recorded but never decide keep/revert.

@@ -805,5 +805,92 @@ class TestForgeAI(unittest.TestCase):
         self.assertIn("Wall-Clock Budget Enforced", summary["early_stop_reason"])
         never_called.assert_not_called()
 
+    def test_28_identical_requests_are_answered_once_per_run(self) -> None:
+        """The in-run memo answers a repeated identical request without a second API call or tokens."""
+        ok = self._http(200, {"choices": [{"message": {"content": '{"questions": []}'}}], "usage": {"prompt_tokens": 9, "completion_tokens": 3}})
+        models = self._http(200, {"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.8-27b"}]})
+        live_calls = []
+
+        def _post(url, **kwargs):
+            if kwargs["json"].get("max_tokens") != 5:
+                live_calls.append(kwargs["json"]["model"])
+            return ok
+
+        with patch.dict(os.environ, {"GROQ_API_KEY": "gsk_FAKEtestvalue0000000"}, clear=True), \
+                patch("forge.llm.requests.get", return_value=models), \
+                patch("forge.llm.requests.post", side_effect=_post):
+            c = self._groq_client()
+            c.generate(schema=QuestionList, prompt="Same prompt", stage="judge", use_judge_model=True, temperature=0.0)
+            c.generate(schema=QuestionList, prompt="Same prompt", stage="judge", use_judge_model=True, temperature=0.0)
+            c.generate(schema=QuestionList, prompt="Same prompt", stage="judge", use_judge_model=True, temperature=0.3)
+            off = self._groq_client({"memoize_identical_calls": False})
+            off.generate(schema=QuestionList, prompt="Same prompt", stage="judge")
+            off.generate(schema=QuestionList, prompt="Same prompt", stage="judge")
+        self.assertEqual(len(live_calls), 4)  # 2 for `c` (a new temperature is a new request) + 2 with the memo off
+        self.assertEqual(c.telemetry.memo_hits, 1)
+        self.assertEqual(c.telemetry.total_tokens, 24)  # the memo hit costs no tokens
+
+    def test_29_quick_build_runs_every_stage_with_fewer_calls_and_reports_progress(self) -> None:
+        """A quick build still runs every stage (and says it was quick) with a smaller eval set, no tournament and
+        one fix round; progress events cover all stages and the evaluation passes."""
+        events = []
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mock_llm = ImperfectMockLLMClient()
+            with patch("forge.build.LLMClient", return_value=mock_llm), \
+                    patch("forge.judge._calibration_disk_path", return_value=None), \
+                    patch.dict("forge.judge._CALIBRATION_CACHE", clear=True):
+                result = run_forge_pipeline(
+                    brief=(self.root / "demo_data" / "hr_policy" / "brief.txt").read_text(encoding="utf-8"),
+                    docs_folder=self.hr_docs,
+                    run_dir=Path(tmpdir) / "quick",
+                    build_mode="quick",
+                    progress=events.append,
+                )
+            report = (Path(tmpdir) / "quick" / "report.md").read_text(encoding="utf-8")
+        self.assertEqual(result["status"], "completed")
+        sc = result["scorecard"]
+        self.assertEqual(sc["build_mode"], "quick")
+        self.assertNotIn("prompt_tournament", sc)
+        self.assertLessEqual(len(result["iterations"]) - 1, 1)
+        self.assertGreaterEqual(len(result["eval_set"].cases), 12)
+        self.assertLess(len(result["eval_set"].cases), 20)
+        self.assertIn("quick", sc["judge_calibration"]["judge_mode"])
+        self.assertIn("Build Mode:** `quick`", report)
+        stages = {e["index"] for e in events if e.get("event") == "stage"}
+        self.assertTrue({0, 3, 4, 5, 6}.issubset(stages))
+        self.assertTrue(any(e.get("event") == "case" and e["done"] == e["total"] for e in events))
+
+    def test_30_overlapped_agent_and_judge_keep_case_order(self) -> None:
+        """With a hosted model the judge runs on a second thread while the agent answers the next case;
+        results must still come back in case order and match a sequential run."""
+        import threading
+        import time as _time
+        from forge.optimizer import evaluate_agent_on_evalset
+        from forge.schemas import EvalSet
+
+        class HostedMock(ImperfectMockLLMClient):
+            def __init__(self) -> None:
+                super().__init__()
+                self.judge_threads = set()
+
+            def resolve_provider(self) -> str:
+                return "openai_compatible"
+
+            def generate(self, schema, prompt, stage="pipeline", use_judge_model=False, temperature=None, fallback_fn=None):
+                if use_judge_model:
+                    self.judge_threads.add(threading.current_thread().name)
+                    _time.sleep(0.01)
+                return super().generate(schema, prompt, stage, use_judge_model, temperature, fallback_fn)
+
+        agent = AgentDef.model_validate_json((self.root / "runs" / "hr_policy" / "agent_definition.json").read_text(encoding="utf-8"))
+        eval_set = EvalSet.model_validate_json((self.root / "runs" / "hr_policy" / "evalset.json").read_text(encoding="utf-8"))
+        hosted = HostedMock()
+        res_overlap, m_overlap = evaluate_agent_on_evalset(agent, eval_set, self.hr_corpus, hosted)
+        res_seq, m_seq = evaluate_agent_on_evalset(agent, eval_set, self.hr_corpus, self.llm)
+        self.assertEqual([r.case_id for r in res_overlap], [c.id for c in eval_set.cases])
+        self.assertEqual([r.passed for r in res_overlap], [r.passed for r in res_seq])
+        self.assertEqual(m_overlap["overall_pass_rate"], m_seq["overall_pass_rate"])
+        self.assertTrue(hosted.judge_threads and all(n.startswith("forge-judge") for n in hosted.judge_threads))
+
 if __name__ == "__main__":
     unittest.main()
