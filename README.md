@@ -210,6 +210,8 @@ The hosted app runs on Streamlit Community Cloud straight from this repository. 
 | Run Directory | Provider / Model | Domain & Documents | Attached Tools | Groundability Audit | Iter 0 $\rightarrow$ Final Pass Rate (Train / Holdout) | Wall-Clock / Tokens |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: |
 | **`runs/hr_policy`** | `openai_compatible` / `qwen/qwen3.8-27b` | 3 Prose HR Policy PDFs (`leave`, `code_of_conduct`, `grievance`) | `[]` | 5 sup, 0 part, 1 unsup | **`75.0%` $\rightarrow$ `75.0%`** (`81.2%` / `50.0%`) | `513.2s` / `152,708` tok |
-| **`runs/ship_spares`** | `ollama` / `qwen2.5:1.5b-instruct` | `spares_catalogue.csv` + 2 Supplier/Approval PDFs | `['csv_lookup', 'calculator']` | 2 sup, 0 part, 2 unsup | **`15.0%` $\rightarrow$ `15.0%`** (`18.8%` / `0.0%`) | `1011.0s` / `64,507` tok |
+| **`runs/ship_spares`** | `openai_compatible` / `openai/gpt-oss-120b` | `spares_catalogue.csv` + 2 Supplier/Approval PDFs | `['csv_lookup', 'calculator']` | 3 sup, 1 part, 0 unsup | **`81.0%` $\rightarrow$ `81.0%`** (`76.5%` / `100.0%`) | `1084.6s` / `169,765` tok |
 | **`runs/groundability_halt_demo`** | `halted_at_guard` | Ungroundable tax/stock/litigation brief over HR PDFs | `[]` (Halted) | **4/4 (`100%`) UNSUPPORTED** | **HALTED** | `< 1.0s` |
 <!-- AUTO-GENERATED-SCORECARD-TABLE-END -->
+
+These scores were recorded before the stricter judging and test-case generation now in `forge/judge.py` and `forge/evalgen.py`, so a fresh run can score differently. The model shown is the last generator used: the `ship_spares` run moved between Groq models as their free daily limits ran out, and its generator and judge both ended on `openai/gpt-oss-120b`.

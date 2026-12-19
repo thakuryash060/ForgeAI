@@ -2,53 +2,55 @@
   "claims": [
     {
       "claim_id": "claim_01",
-      "claim_text": "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-      "status": "unsupported",
-      "max_retrieval_score": 0.3532,
-      "supporting_sources": [],
-      "evidence_snippet": "[Section 1. Monetary Requisition Approval Tiers] Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chi",
-      "rationale": "Retrieval score (0.35 vs threshold 0.18) or domain term coverage (69% in corpus, 23% in top chunk) is insufficient. The provided documents do not support 'I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV'."
+      "claim_text": "Look up marine engine and deck spare parts from catalogue CSV",
+      "status": "supported",
+      "max_retrieval_score": 0.3049,
+      "supporting_sources": [
+        "spares_catalogue.csv",
+        "vessel_procurement_approval_matrix.pdf"
+      ],
+      "evidence_snippet": "Table spares_catalogue.csv Row 11 -> part_number: SP-4016 | part_name: Hydraulic Anchor Windlass Brake Lining Set | subsystem: Deck Machinery | unit_price_usd: 430 | stock_qty: 11 ",
+      "rationale": "The spares_catalogue.csv document explicitly contains the data structure and rows for marine engine and deck spare parts, directly supporting the lookup capability."
     },
     {
       "claim_id": "claim_02",
-      "claim_text": "calculates multi-unit order totals and supplier volume discounts",
+      "claim_text": "Calculate multi-unit order totals and supplier volume discounts",
       "status": "supported",
       "max_retrieval_score": 0.461,
       "supporting_sources": [
         "supplier_terms_and_discounts.pdf"
       ],
       "evidence_snippet": "[Approved Marine Supplier Terms, Volume Discounts] Approved Marine Supplier Terms, Volume Discounts & Warranty SLA (PROC-SUP-2026-01) Section 1. Approved Suppliers and Volume Disco",
-      "rationale": "Directly supported by supplier_terms_and_discounts.pdf (retrieval score 0.46, term coverage 57%)."
+      "rationale": "The supplier_terms_and_discounts.pdf document provides specific rules for volume discounts based on unit quantities, enabling the calculation of discounted totals."
     },
     {
       "claim_id": "claim_03",
-      "claim_text": "checks lead times and late-delivery penalties",
-      "status": "unsupported",
+      "claim_text": "Check lead times and late-delivery penalties",
+      "status": "partial",
       "max_retrieval_score": 0.1808,
-      "supporting_sources": [],
+      "supporting_sources": [
+        "supplier_terms_and_discounts.pdf"
+      ],
       "evidence_snippet": "[More / Units / Standard (Part 2)] ering 5 or more units of the same part number. Standard warranty coverage is 12 months from port delivery. SUP-AEGEAN (Aegean Seals and Auxiliari",
-      "rationale": "Retrieval score (0.18 vs threshold 0.18) or domain term coverage (20% in corpus, 20% in top chunk) is insufficient. The provided documents do not support 'checks lead times and late-delivery penalties'."
+      "rationale": "Lead times are explicitly available in the CSV. However, specific 'late-delivery penalties' are not clearly defined in the retrieved snippets; the PDF mentions delivery terms but the specific penalty calculation logic is not explicitly detailed in the provided evidence, making it partially supported."
     },
     {
       "claim_id": "claim_04",
-      "claim_text": "enforces our monetary procurement approval tiers",
+      "claim_text": "Enforce monetary procurement approval tiers",
       "status": "supported",
-      "max_retrieval_score": 0.5363,
+      "max_retrieval_score": 0.5696,
       "supporting_sources": [
         "vessel_procurement_approval_matrix.pdf"
       ],
       "evidence_snippet": "[Section 1. Monetary Requisition Approval Tiers] Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chi",
-      "rationale": "Directly supported by vessel_procurement_approval_matrix.pdf (retrieval score 0.54, term coverage 80%)."
+      "rationale": "The vessel_procurement_approval_matrix.pdf explicitly defines the monetary tiers and approval authorities, directly supporting the enforcement of these rules."
     }
   ],
-  "supported_count": 2,
-  "partial_count": 0,
-  "unsupported_count": 2,
-  "unsupported_ratio": 0.5,
-  "flagged_gaps": [
-    "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-    "checks lead times and late-delivery penalties"
-  ],
+  "supported_count": 3,
+  "partial_count": 1,
+  "unsupported_count": 0,
+  "unsupported_ratio": 0.0,
+  "flagged_gaps": [],
   "should_halt": false,
   "halt_reason": null
 }

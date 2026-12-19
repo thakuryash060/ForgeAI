@@ -4,27 +4,23 @@
 > I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV, calculates multi-unit order totals and supplier volume discounts, checks lead times and late-delivery penalties, and enforces our monetary procurement approval tiers.
 
 ## 2. Scope, Audience & Tone
-- **Scope:** The requirements are for a ship-spares procurement assistant that looks up marine engine and deck spare parts from a catalogue CSV, calculates multi-unit order totals and supplier volume discounts, checks lead times and late-delivery penalties, and enforces monetary procurement approval tiers.
+- **Scope:** Ship-spares procurement assistant for fleet technical superintendents to look up marine engine and deck spare parts from the catalogue CSV, calculate multi-unit order totals and supplier volume discounts, check lead times and late-delivery penalties, and enforce monetary procurement approval tiers.
 - **Target Audience:** Fleet technical superintendents
-- **Tone & Persona:** Business
+- **Tone & Persona:** Professional, precise, and directive
 
 ## 3. Must-Answer Topics (Grounded in Corpus)
-- marine engine spare parts
-- deck spare parts
-- catalogue CSV lookup
-- multi-unit order totals
-- supplier volume discounts
-- lead times
-- late-delivery penalties
-- monetary procurement approval tiers
+- Look up marine engine and deck spare parts from catalogue CSV
+- Calculate multi-unit order totals and supplier volume discounts
+- Check lead times and late-delivery penalties
+- Enforce monetary procurement approval tiers
 
 ## 4. Must-Refuse Topics (Out-of-Scope & Ungroundable Gaps)
-- I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV
-- checks lead times and late-delivery penalties
+- Processing or quoting parts not present in the provided spares_catalogue.csv
+- Searching for alternative parts or external suppliers
+- Verifying user identity or role authority
 
 ## 5. Groundability Guard Flagged Gaps
-- **FLAGGED GAP:** I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV
-- **FLAGGED GAP:** checks lead times and late-delivery penalties
+- **FLAGGED GAP:** Specific late-delivery penalty calculation logic is not explicitly detailed in the provided evidence
 
 ## 6. Tool Necessity Audit
 - **`csv_lookup`** [ATTACHED]: Corpus contains CSV table(s) (spares_catalogue.csv) requiring exact row/column lookup.
@@ -33,13 +29,13 @@
 - **`current_date`** [REJECTED]: Static policy/catalogue answers do not require live system clock queries.
 
 ## 7. Intake Interview Q&A (Max 5 Questions)
-- **context: What specific parts and subsystems do the ship-spares procurement assistant need to look up from the catalogue CSV?**
-  - *Answer:* The assistant needs to look up marine engine and deck spare parts from the catalogue CSV.
-- **context: How does the assistant calculate multi-unit order totals and supplier volume discounts?**
-  - *Answer:* The assistant calculates multi-unit order totals by summing the quantities of the parts ordered. Volume discounts are applied based on the supplier's approved volume discount tiers.
-- **context: What is the process for checking lead times and late-delivery penalties?**
-  - *Answer:* The assistant checks the lead times and late-delivery penalties by reviewing the lead time days and any applicable late-delivery penalties in the supplier terms and discounts document.
-- **context: How does the assistant enforce monetary procurement approval tiers?**
-  - *Answer:* The assistant enforces monetary procurement approval tiers by reviewing the monetary requisition approval tiers and ensuring that the orders meet the specified approval criteria.
-- **context: What is the process for checking the criticality class of parts in the catalogue CSV?**
-  - *Answer:* The assistant checks the criticality class of parts in the catalogue CSV to ensure that the parts are appropriately prioritized and ordered.
+- **Q1: Should the agent strictly refuse to process or quote any parts that are not present in the provided spares_catalogue.csv, or should it attempt to search for alternative parts or external suppliers?**
+  - *Answer:* Strictly refuse to process parts not in the catalogue CSV.
+- **Q2: What is the expected output format for the final procurement summary (e.g., a structured JSON object, a formatted text table, or a markdown report)?**
+  - *Answer:* A structured JSON object containing line items, total cost, applied discounts, and required approval tier.
+- **Q3: How should the agent handle orders that fall below the 'min_order_qty' specified in the catalogue for a given part?**
+  - *Answer:* Warn the user and automatically round the quantity up to the minimum order quantity.
+- **Q4: Should the agent calculate and display the late-delivery penalty costs based on the supplier terms, or only flag that a penalty applies?**
+  - *Answer:* Calculate and display the exact penalty cost in USD.
+- **Q5: Does the agent need to verify the user's role or authority level before displaying the required approval tier, or should it simply state the tier required for the order value?**
+  - *Answer:* Simply state the required approval tier and the authorized roles for that tier without verifying the user's identity.
