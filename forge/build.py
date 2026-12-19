@@ -362,9 +362,13 @@ def run_forge_pipeline(
     offline: Optional[bool] = None,
     provider: Optional[str] = None,
     input_fn: Callable[[str], str] = input,
+    resume: bool = False,
 ) -> Dict[str, Any]:
     """
-    Execute the complete ForgeAI factory pipeline end-to-end:
+    Execute the complete ForgeAI factory pipeline end-to-end.
+    `resume=True` continues an interrupted run (e.g. stopped by a provider's daily quota): every model response
+    from the earlier attempt is replayed from `.forge_cache/llm/<run dir name>` and only unfinished calls hit the model.
+    Stages:
     0. Ingestion & Corpus Profiling
     1. Groundability Guard (halts if brief is overwhelmingly ungroundable)
     2. Intake Interviewer (<= 5 questions, `--auto` or `--interactive`) + Optional Human Checkpoint
@@ -379,6 +383,11 @@ def run_forge_pipeline(
     llm = LLMClient(cfg, offline=offline, provider=provider)
     out_dir = Path(run_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+    if not llm.offline:
+        cache_root = Path(cfg.get("ingestion", {}).get("cache_dir", ".forge_cache")) / "llm"
+        llm.enable_response_cache(cache_root / out_dir.name, resume=resume)
+        if resume:
+            print(f"[ForgeAI] Resuming: replaying saved model responses from {cache_root / out_dir.name}")
 
     print(f"[ForgeAI 0/6] Ingesting documents from: {docs_folder}")
     ing_cfg = cfg.get("ingestion", {})
@@ -510,6 +519,7 @@ def run_forge_pipeline(
         max_wall_clock_seconds=float(bud_cfg.get("max_wall_clock_seconds", 600.0)),
         early_stop_patience=int(opt_cfg.get("early_stop_patience", 2)),
         min_score_delta=float(bud_cfg.get("min_score_delta_to_continue", 0.01)),
+        pipeline_start=pipeline_start,
     )
     try:
         rel_docs_final = Path(final_agent.docs_folder).resolve().relative_to(Path.cwd().resolve())
@@ -577,6 +587,11 @@ def main() -> None:
     parser.add_argument("--checkpoint", action="store_true", help="Enable Human Checkpoint after requirements stage")
     parser.add_argument("--no-tournament", action="store_true", help="Disable Prompt Tournament")
     parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue an interrupted run (e.g. after a daily quota stop): replay saved model responses and call the model only for unfinished steps",
+    )
+    parser.add_argument(
         "--provider",
         choices=["auto", "openai_compatible", "gemini", "ollama"],
         default=None,
@@ -629,6 +644,7 @@ def main() -> None:
         human_checkpoint=args.checkpoint,
         offline=args.offline,
         provider=args.provider,
+        resume=args.resume,
     )
 
 

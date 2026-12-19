@@ -417,6 +417,7 @@ def evaluate_agent_on_evalset(
     train_res = [r for r in results if r.split == "train"]
     holdout_res = [r for r in results if r.split == "holdout"]
     train_pass_rate = round(sum(1 for r in train_res if r.passed) / max(1, len(train_res)), 4)
+    train_avg_score = round(sum(r.overall_score for r in train_res) / max(1, len(train_res)), 4) if train_res else avg_score
     holdout_pass_rate = (
         round(sum(1 for r in holdout_res if r.passed) / len(holdout_res), 4)
         if holdout_res
@@ -440,6 +441,7 @@ def evaluate_agent_on_evalset(
     metrics = {
         "overall_pass_rate": overall_pass_rate,
         "train_pass_rate": train_pass_rate,
+        "train_avg_score": train_avg_score,
         "holdout_pass_rate": holdout_pass_rate,
         "avg_score": avg_score,
         "by_type_pass_rate": by_type,
@@ -460,6 +462,7 @@ def run_critic_optimizer_loop(
     max_wall_clock_seconds: float = 600.0,
     early_stop_patience: int = 2,
     min_score_delta: float = 0.01,
+    pipeline_start: Optional[float] = None,
 ) -> Tuple[AgentDef, List[IterationRecord], Dict[str, Any]]:
     """
     Execute the bounded Critic-Optimizer loop (up to `max_iterations` = 3):
@@ -468,9 +471,12 @@ def run_critic_optimizer_loop(
         1. Critic classifies every failed train case into (`retrieval_miss`, `prompt_defect`, `hallucination`, `wrong_refusal`).
         2. Optimizer proposes a single typed `Patch` via the LLM, verified by deterministic rules.
         3. Apply patch -> re-evaluate on frozen `eval_set`.
-        4. Regression Guard: if the patch lowers `overall_pass_rate` or breaks more previously passing cases than it fixes,
-           auto-revert the patch and log the revert.
-        5. Early Stop & Budget Enforcement: stop if the token or wall-clock budget runs out, or after
+        4. Regression Guard: decided on TRAIN cases only, so the holdout split never influences which patch is
+           kept. If the patch lowers the train pass rate or breaks more train cases than it fixes, it is reverted.
+           Holdout scores are still recorded every iteration, purely as an independent check.
+        5. Early Stop & Budget Enforcement: the wall-clock budget covers the whole pipeline (from `pipeline_start`).
+           An iteration is only started if the time it is expected to take (the slowest evaluation pass so far)
+           still fits in the remaining budget. Also stop if the token budget runs out, or after
            `early_stop_patience` consecutive iterations that did not improve the pass rate by at least
            `min_score_delta` (or, at an equal pass rate, the average rubric score). A failed patch does not
            end the loop on its own: the next iteration tries a different field.
@@ -484,6 +490,7 @@ def run_critic_optimizer_loop(
             pass
 
     loop_start = time.perf_counter()
+    budget_start = pipeline_start if pipeline_start is not None else loop_start
     current_agent = copy.deepcopy(initial_agent)
     records: List[IterationRecord] = []
     previously_patched_fields: List[str] = []
@@ -491,7 +498,9 @@ def run_critic_optimizer_loop(
     early_stopped: bool = False
     non_improving_streak = 0
 
+    eval_t0 = time.perf_counter()
     base_results, base_metrics = evaluate_agent_on_evalset(current_agent, eval_set, corpus, llm)
+    slowest_eval_sec = time.perf_counter() - eval_t0
     iter0_record = IterationRecord(
         iteration=0,
         agent_version=current_agent.version,
@@ -503,8 +512,8 @@ def run_critic_optimizer_loop(
         failure_counts=base_metrics["failure_counts"],
         failures=base_metrics["all_failures"],
         applied_patch=None,
-        score_before=base_metrics["overall_pass_rate"],
-        score_after=base_metrics["overall_pass_rate"],
+        score_before=base_metrics["train_pass_rate"],
+        score_after=base_metrics["train_pass_rate"],
         reverted=False,
         judge_results=base_results,
     )
@@ -515,7 +524,7 @@ def run_critic_optimizer_loop(
     current_metrics = base_metrics
 
     for it in range(1, max_iterations + 1):
-        elapsed_sec = time.perf_counter() - loop_start
+        elapsed_sec = time.perf_counter() - budget_start
         if llm.telemetry.total_tokens >= max_tokens_budget:
             early_stopped = True
             early_stop_reason = (
@@ -523,11 +532,12 @@ def run_critic_optimizer_loop(
                 f"reached budget cap ({max_tokens_budget} tokens) before Iteration {it}."
             )
             break
-        if elapsed_sec >= max_wall_clock_seconds:
+        if elapsed_sec + slowest_eval_sec > max_wall_clock_seconds:
             early_stopped = True
             early_stop_reason = (
-                f"EARLY STOP (Wall-Clock Budget Enforced): Elapsed time ({elapsed_sec:.1f}s) "
-                f"reached budget cap ({max_wall_clock_seconds:.1f}s) before Iteration {it}."
+                f"EARLY STOP (Wall-Clock Budget Enforced): {elapsed_sec:.0f}s of the {max_wall_clock_seconds:.0f}s "
+                f"pipeline budget used; Iteration {it} would need about {slowest_eval_sec:.0f}s more "
+                f"(slowest evaluation pass so far), so it was not started."
             )
             break
 
@@ -562,17 +572,20 @@ def run_critic_optimizer_loop(
                 overlap=candidate_agent.retrieval.overlap,
             )
 
+        eval_t0 = time.perf_counter()
         cand_results, cand_metrics = evaluate_agent_on_evalset(candidate_agent, eval_set, eval_corpus, llm)
+        slowest_eval_sec = max(slowest_eval_sec, time.perf_counter() - eval_t0)
 
-        prev_passed_ids = {r.case_id for r in current_results if r.passed}
-        new_passed_ids = {r.case_id for r in cand_results if r.passed}
+        # Patch selection uses TRAIN cases only; holdout results are recorded but never decide keep/revert.
+        prev_passed_ids = {r.case_id for r in current_results if r.passed and r.split == "train"}
+        new_passed_ids = {r.case_id for r in cand_results if r.passed and r.split == "train"}
         fixed_ids = sorted(list(new_passed_ids - prev_passed_ids))
         broken_ids = sorted(list(prev_passed_ids - new_passed_ids))
 
-        score_before = current_metrics["overall_pass_rate"]
-        score_after = cand_metrics["overall_pass_rate"]
-        avg_before = current_metrics["avg_score"]
-        avg_after = cand_metrics["avg_score"]
+        score_before = current_metrics["train_pass_rate"]
+        score_after = cand_metrics["train_pass_rate"]
+        avg_before = current_metrics.get("train_avg_score", current_metrics["avg_score"])
+        avg_after = cand_metrics.get("train_avg_score", cand_metrics["avg_score"])
 
         reverted = False
         revert_reason: Optional[str] = None
@@ -583,9 +596,9 @@ def run_critic_optimizer_loop(
         if not helps or len(broken_ids) > len(fixed_ids):
             reverted = True
             revert_reason = (
-                f"REGRESSION GUARD TRIGGERED: Patch on `{patch.target_field}` changed pass rate from "
-                f"{score_before:.1%} to {score_after:.1%} and avg score from {avg_before:.3f} to {avg_after:.3f} "
-                f"(broke {broken_ids}, fixed {fixed_ids}). "
+                f"REGRESSION GUARD TRIGGERED: Patch on `{patch.target_field}` changed the TRAIN pass rate from "
+                f"{score_before:.1%} to {score_after:.1%} and train avg score from {avg_before:.3f} to {avg_after:.3f} "
+                f"(train cases broke {broken_ids}, fixed {fixed_ids}). "
                 f"Auto-reverted `{patch.target_field}` back to `{patch.old_value}`."
             )
         else:
@@ -623,7 +636,7 @@ def run_critic_optimizer_loop(
             early_stopped = True
             early_stop_reason = (
                 f"EARLY STOP (Zero Marginal Gain): {non_improving_streak} consecutive iteration(s) up to Iteration {it} "
-                f"did not raise the pass rate by at least {min_score_delta:.0%} "
+                f"did not raise the train pass rate by at least {min_score_delta:.0%} "
                 f"(last patch on `{patch.target_field}`: {score_before:.1%} -> {score_after:.1%}); stopped to conserve budget."
             )
             break
@@ -641,5 +654,7 @@ def run_critic_optimizer_loop(
         "total_latency_ms": round(llm.telemetry.total_latency_ms, 2),
         "wall_clock_seconds": total_elapsed_sec,
         "max_wall_clock_seconds": max_wall_clock_seconds,
+        "patch_selection_split": "train",
+        "rate_limit_wait_seconds": round(getattr(llm.telemetry, "rate_limit_wait_seconds", 0.0), 1),
     }
     return current_agent, records, loop_summary

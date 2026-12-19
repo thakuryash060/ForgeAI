@@ -151,6 +151,9 @@ def generate_honest_report(
             "max_wall_clock_seconds": loop_summary.get("max_wall_clock_seconds", 600.0),
             "repair_retries": llm.telemetry.repair_retries,
             "network_retries": llm.telemetry.network_retries,
+            "rate_limit_wait_seconds": round(llm.telemetry.rate_limit_wait_seconds, 1),
+            "resumed_cached_calls": llm.telemetry.cached_calls,
+            "patch_selection_split": loop_summary.get("patch_selection_split", "train"),
             "early_stopped": loop_summary.get("early_stopped", False),
             "early_stop_reason": loop_summary.get("early_stop_reason", ""),
         },
@@ -180,6 +183,10 @@ def generate_honest_report(
         f"(`{llm.telemetry.exact_api_token_calls}` exact API usage calls), "
         f"`{scorecard['telemetry']['pipeline_wall_clock_seconds']:.1f}s` / `{scorecard['telemetry']['max_wall_clock_seconds']:.0f}s` wall-clock — "
         f"**{loop_summary.get('early_stop_reason')}**",
+        f"- **Provider Rate-Limit Waiting:** `{llm.telemetry.rate_limit_wait_seconds:.0f}s` of the wall-clock time was spent waiting "
+        f"for per-minute rate limits to reset (`{llm.telemetry.cached_calls}` responses replayed from a resumed run).",
+        "- **Holdout Independence:** fix-loop patches are kept or reverted on **train** cases only; holdout cases are scored "
+        "every iteration but never influence a decision.",
         "",
     ]
 
@@ -308,7 +315,7 @@ def generate_honest_report(
             f"  - **New Value:** `{p.new_value}`",
             f"  - **Rationale:** {p.rationale}",
             f"  - **Target Cases:** `{p.addresses_case_ids}` | **Fixed Cases:** `{it.fixed_case_ids}` | **Newly Broken:** `{it.newly_broken_case_ids}`",
-            f"  - **Score Before $\\rightarrow$ After:** `{it.score_before:.1%}` $\\rightarrow$ `{it.score_after:.1%}`",
+            f"  - **Train Pass Rate Before $\\rightarrow$ After (decides keep/revert; holdout never used):** `{it.score_before:.1%}` $\\rightarrow$ `{it.score_after:.1%}`",
         ])
         if it.reverted and it.revert_reason:
             lines.append(f"  - **Revert Reason:** {it.revert_reason}")
