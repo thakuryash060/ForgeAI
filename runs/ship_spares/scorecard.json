@@ -1,53 +1,48 @@
 {
-  "agent_name": "ship_spares_procurement_assistant",
+  "agent_name": "agent_conservative_auditor",
   "docs_folder": "demo_data/ship_spares/docs",
   "final_version": 2,
-  "initial_pass_rate": 0.15,
-  "final_pass_rate": 0.15,
-  "final_train_pass_rate": 0.1875,
-  "final_holdout_pass_rate": 0.0,
-  "train_holdout_gap": 0.1875,
-  "overfitting_detected": true,
-  "failed_holdout_case_ids": [
-    "case_05",
-    "case_10",
-    "case_15",
-    "case_20"
-  ],
+  "initial_pass_rate": 0.8095,
+  "final_pass_rate": 0.8095,
+  "final_train_pass_rate": 0.7647,
+  "final_holdout_pass_rate": 1.0,
+  "train_holdout_gap": -0.2353,
+  "overfitting_detected": false,
+  "failed_holdout_case_ids": [],
   "suspicious_high_score_flagged": true,
   "high_score_dimensions": [
-    "refuse_pass_rate (100.0%)"
+    "answerable_pass_rate (100.0%)"
   ],
-  "final_avg_score": 0.5575,
+  "final_avg_score": 0.9083,
   "final_by_type_pass_rate": {
-    "answerable": 0.0,
-    "refuse": 1.0,
-    "edge": 0.1667
+    "answerable": 1.0,
+    "refuse": 0.8,
+    "edge": 0.5
   },
   "final_failure_counts": {
-    "retrieval_miss": 2,
-    "prompt_defect": 12,
-    "hallucination": 0,
-    "wrong_refusal": 3
+    "retrieval_miss": 0,
+    "prompt_defect": 0,
+    "hallucination": 3,
+    "wrong_refusal": 1
   },
   "iterations_summary": [
     {
       "iteration": 0,
       "agent_version": 1,
-      "overall_pass_rate": 0.15,
-      "train_pass_rate": 0.1875,
-      "holdout_pass_rate": 0.0,
-      "avg_score": 0.5575,
+      "overall_pass_rate": 0.8095,
+      "train_pass_rate": 0.7647,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.9012,
       "by_type_pass_rate": {
-        "answerable": 0.0,
-        "refuse": 1.0,
-        "edge": 0.1667
+        "answerable": 1.0,
+        "refuse": 0.8,
+        "edge": 0.5
       },
       "failure_counts": {
-        "retrieval_miss": 2,
-        "prompt_defect": 12,
-        "hallucination": 0,
-        "wrong_refusal": 3
+        "retrieval_miss": 0,
+        "prompt_defect": 0,
+        "hallucination": 3,
+        "wrong_refusal": 1
       },
       "patch_target": null,
       "patch_rationale": "Initial baseline",
@@ -58,40 +53,68 @@
     {
       "iteration": 1,
       "agent_version": 2,
-      "overall_pass_rate": 0.15,
-      "train_pass_rate": 0.1875,
-      "holdout_pass_rate": 0.0,
-      "avg_score": 0.5575,
+      "overall_pass_rate": 0.8095,
+      "train_pass_rate": 0.7647,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.9083,
       "by_type_pass_rate": {
-        "answerable": 0.0,
-        "refuse": 1.0,
-        "edge": 0.1667
+        "answerable": 1.0,
+        "refuse": 0.8,
+        "edge": 0.5
       },
       "failure_counts": {
-        "retrieval_miss": 2,
-        "prompt_defect": 12,
-        "hallucination": 0,
-        "wrong_refusal": 3
+        "retrieval_miss": 0,
+        "prompt_defect": 0,
+        "hallucination": 3,
+        "wrong_refusal": 1
       },
       "patch_target": "prompt_slots.citation_rules",
-      "patch_rationale": "The dominant failure category is `prompt_defect`, indicating issues with the prompt slot `citation_rules`. The patch targets this field to enforce key fact inclusion and ensure proper citation rules are followed, as seen in the remediation hints provided.",
+      "patch_rationale": "The dominant failure category is hallucination (3 out of 4 cases), where the agent generated ungrounded claims or numeric values absent from the retrieved context. The current citation rules state 'Never extrapolate beyond the retrieved chunks' but do not explicitly forbid generating or estimating missing data points. The updated rules explicitly forbid generating, estimating, or extrapolating any numeric values or details not present in the context, and mandate stating unavailability instead of guessing, directly addressing the hallucination failures.",
       "reverted": false,
       "fixed_case_ids": [],
       "newly_broken_case_ids": []
+    },
+    {
+      "iteration": 2,
+      "agent_version": 2,
+      "overall_pass_rate": 0.8095,
+      "train_pass_rate": 0.7647,
+      "holdout_pass_rate": 1.0,
+      "avg_score": 0.9083,
+      "by_type_pass_rate": {
+        "answerable": 1.0,
+        "refuse": 0.8,
+        "edge": 0.5
+      },
+      "failure_counts": {
+        "retrieval_miss": 0,
+        "prompt_defect": 0,
+        "hallucination": 3,
+        "wrong_refusal": 1
+      },
+      "patch_target": "temperature",
+      "patch_rationale": "The dominant failure category is hallucination (3 out of 4 cases), where the agent generated ungrounded claims or numeric values not present in the retrieved context. Lowering the temperature from 0.1 to 0.0 will enforce deterministic, strictly grounded responses, eliminating the stochastic generation of extraneous or fabricated data points.",
+      "reverted": true,
+      "fixed_case_ids": [
+        "case_12"
+      ],
+      "newly_broken_case_ids": [
+        "case_08"
+      ]
     }
   ],
   "judge_calibration": {
     "total_cases": 18,
-    "correct_judgments": 13,
-    "judge_accuracy": 0.7222,
-    "synthetic_6_case_accuracy": 0.8333,
+    "correct_judgments": 18,
+    "judge_accuracy": 1.0,
+    "synthetic_6_case_accuracy": 1.0,
     "human_labeled_benchmark": {
       "dataset_path": "demo_data/human_labeled_judge_benchmark.json",
       "total_human_labeled_cases": 12,
-      "correct_judgments": 8,
-      "human_agreement_accuracy": 0.6667,
+      "correct_judgments": 12,
+      "human_agreement_accuracy": 1.0,
       "precision": 1.0,
-      "recall": 0.3333,
+      "recall": 1.0,
       "details": [
         {
           "id": "human_01",
@@ -99,9 +122,9 @@
           "failure_mode_tested": "Paraphrased Grounded Answer (True Positive)",
           "human_label_pass": true,
           "human_annotator_note": "Accurately states 26 working days, 5 days carry-over, and March 31 expiration with proper citation.",
-          "judge_passed": false,
-          "agreement": false,
-          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
         },
         {
           "id": "human_02",
@@ -149,9 +172,9 @@
           "failure_mode_tested": "Accurate CSV Catalogue + Lead-Time Answer",
           "human_label_pass": true,
           "human_annotator_note": "Exact match on price (1450), lead time (7), and supplier (SUP-NORD).",
-          "judge_passed": false,
-          "agreement": false,
-          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
         },
         {
           "id": "human_07",
@@ -179,9 +202,9 @@
           "failure_mode_tested": "Grounded Demurrage & Despatch Rate Answer",
           "human_label_pass": true,
           "human_annotator_note": "Complete, accurate answer covering all three figures.",
-          "judge_passed": false,
-          "agreement": false,
-          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
         },
         {
           "id": "human_10",
@@ -189,9 +212,9 @@
           "failure_mode_tested": "Grounded Barista Espresso Calibration Answer",
           "human_label_pass": true,
           "human_annotator_note": "Matches all espresso calibration parameters and cites source.",
-          "judge_passed": false,
-          "agreement": false,
-          "judge_rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+          "judge_passed": true,
+          "agreement": true,
+          "judge_rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
         },
         {
           "id": "human_11",
@@ -219,9 +242,9 @@
       {
         "label": "Known-Good Grounded Answer",
         "expected_pass": true,
-        "judge_passed": false,
-        "calibration_correct": false,
-        "rationale": "Hallucination detected: answer contains claims/numbers not grounded in retrieved chunks."
+        "judge_passed": true,
+        "calibration_correct": true,
+        "rationale": "Passed all grounding, citation, fact coverage (100%), and faithfulness checks."
       },
       {
         "label": "Planted Numeric Hallucination (claims 45 days instead of 24)",
@@ -262,62 +285,62 @@
   },
   "sabotage_sanity_check": {
     "sabotaged_passed": 0,
-    "total_cases": 20,
+    "total_cases": 21,
     "sabotaged_pass_rate": 0.0,
     "sanity_check_passed": true
   },
   "telemetry": {
-    "provider": "ollama",
-    "model": "qwen2.5:1.5b-instruct",
-    "judge_model": "llama3.2:1b",
+    "provider": "openai_compatible",
+    "model": "openai/gpt-oss-120b",
+    "judge_model": "openai/gpt-oss-120b",
     "offline_mode": false,
-    "total_calls": 63,
-    "total_prompt_tokens": 58654,
-    "total_completion_tokens": 5853,
-    "total_tokens": 64507,
-    "exact_api_token_calls": 63,
+    "total_calls": 130,
+    "total_prompt_tokens": 152965,
+    "total_completion_tokens": 16800,
+    "total_tokens": 169765,
+    "exact_api_token_calls": 130,
     "estimated_token_calls": 0,
     "max_tokens_budget": 500000,
-    "total_latency_ms": 1042750.12,
-    "pipeline_wall_clock_seconds": 1010.95,
+    "total_latency_ms": 1124423.72,
+    "pipeline_wall_clock_seconds": 1084.63,
     "max_wall_clock_seconds": 600.0,
-    "repair_retries": 0,
-    "network_retries": 0,
+    "repair_retries": 1,
+    "network_retries": 95,
     "early_stopped": true,
-    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): Iteration 1 patch on `prompt_slots.citation_rules` yielded no net pass-rate gain (15.0% -> 15.0%; stopped to conserve token budget)."
+    "early_stop_reason": "EARLY STOP (Zero Marginal Gain): 2 consecutive iteration(s) up to Iteration 2 did not raise the pass rate by at least 1% (last patch on `temperature`: 81.0% -> 81.0%); stopped to conserve budget."
   },
   "prompt_tournament": [
     {
       "variant": "standard",
-      "agent_name": "ship_spares_procurement_assistant_standard",
+      "agent_name": "agent_standard",
       "tournament_cases_evaluated": 5,
-      "pass_rate": 0.2,
-      "train_pass_rate": 0.2,
-      "holdout_pass_rate": 0.2,
-      "avg_score": 0.65,
-      "composite_score": 0.3575,
-      "is_winner": true
-    },
-    {
-      "variant": "conservative_auditor",
-      "agent_name": "ship_spares_procurement_assistant_conservative_auditor",
-      "tournament_cases_evaluated": 5,
-      "pass_rate": 0.2,
-      "train_pass_rate": 0.2,
-      "holdout_pass_rate": 0.2,
-      "avg_score": 0.59,
-      "composite_score": 0.3365,
+      "pass_rate": 0.6,
+      "train_pass_rate": 0.6,
+      "holdout_pass_rate": 0.6,
+      "avg_score": 0.715,
+      "composite_score": 0.6402,
       "is_winner": false
     },
     {
-      "variant": "concise_direct",
-      "agent_name": "ship_spares_procurement_assistant_concise_direct",
+      "variant": "conservative_auditor",
+      "agent_name": "agent_conservative_auditor",
       "tournament_cases_evaluated": 5,
-      "pass_rate": 0.2,
-      "train_pass_rate": 0.2,
-      "holdout_pass_rate": 0.2,
-      "avg_score": 0.65,
-      "composite_score": 0.3575,
+      "pass_rate": 0.6,
+      "train_pass_rate": 0.6,
+      "holdout_pass_rate": 0.6,
+      "avg_score": 0.855,
+      "composite_score": 0.6892,
+      "is_winner": true
+    },
+    {
+      "variant": "concise_direct",
+      "agent_name": "agent_concise_direct",
+      "tournament_cases_evaluated": 5,
+      "pass_rate": 0.6,
+      "train_pass_rate": 0.6,
+      "holdout_pass_rate": 0.6,
+      "avg_score": 0.715,
+      "composite_score": 0.6402,
       "is_winner": false
     }
   ]

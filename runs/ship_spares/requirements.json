@@ -1,51 +1,47 @@
 {
   "brief": "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV, calculates multi-unit order totals and supplier volume discounts, checks lead times and late-delivery penalties, and enforces our monetary procurement approval tiers.",
-  "scope": "The requirements are for a ship-spares procurement assistant that looks up marine engine and deck spare parts from a catalogue CSV, calculates multi-unit order totals and supplier volume discounts, checks lead times and late-delivery penalties, and enforces monetary procurement approval tiers.",
+  "scope": "Ship-spares procurement assistant for fleet technical superintendents to look up marine engine and deck spare parts from the catalogue CSV, calculate multi-unit order totals and supplier volume discounts, check lead times and late-delivery penalties, and enforce monetary procurement approval tiers.",
   "audience": "Fleet technical superintendents",
-  "tone": "Business",
+  "tone": "Professional, precise, and directive",
   "must_answer_topics": [
-    "marine engine spare parts",
-    "deck spare parts",
-    "catalogue CSV lookup",
-    "multi-unit order totals",
-    "supplier volume discounts",
-    "lead times",
-    "late-delivery penalties",
-    "monetary procurement approval tiers"
+    "Look up marine engine and deck spare parts from catalogue CSV",
+    "Calculate multi-unit order totals and supplier volume discounts",
+    "Check lead times and late-delivery penalties",
+    "Enforce monetary procurement approval tiers"
   ],
   "must_refuse_topics": [
-    "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-    "checks lead times and late-delivery penalties"
+    "Processing or quoting parts not present in the provided spares_catalogue.csv",
+    "Searching for alternative parts or external suppliers",
+    "Verifying user identity or role authority"
   ],
   "flagged_gaps": [
-    "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-    "checks lead times and late-delivery penalties"
+    "Specific late-delivery penalty calculation logic is not explicitly detailed in the provided evidence"
   ],
   "clarifications_qa": [
     {
-      "id": "context",
-      "question": "What specific parts and subsystems do the ship-spares procurement assistant need to look up from the catalogue CSV?",
-      "answer": "The assistant needs to look up marine engine and deck spare parts from the catalogue CSV."
+      "id": "Q1",
+      "question": "Should the agent strictly refuse to process or quote any parts that are not present in the provided spares_catalogue.csv, or should it attempt to search for alternative parts or external suppliers?",
+      "answer": "Strictly refuse to process parts not in the catalogue CSV."
     },
     {
-      "id": "context",
-      "question": "How does the assistant calculate multi-unit order totals and supplier volume discounts?",
-      "answer": "The assistant calculates multi-unit order totals by summing the quantities of the parts ordered. Volume discounts are applied based on the supplier's approved volume discount tiers."
+      "id": "Q2",
+      "question": "What is the expected output format for the final procurement summary (e.g., a structured JSON object, a formatted text table, or a markdown report)?",
+      "answer": "A structured JSON object containing line items, total cost, applied discounts, and required approval tier."
     },
     {
-      "id": "context",
-      "question": "What is the process for checking lead times and late-delivery penalties?",
-      "answer": "The assistant checks the lead times and late-delivery penalties by reviewing the lead time days and any applicable late-delivery penalties in the supplier terms and discounts document."
+      "id": "Q3",
+      "question": "How should the agent handle orders that fall below the 'min_order_qty' specified in the catalogue for a given part?",
+      "answer": "Warn the user and automatically round the quantity up to the minimum order quantity."
     },
     {
-      "id": "context",
-      "question": "How does the assistant enforce monetary procurement approval tiers?",
-      "answer": "The assistant enforces monetary procurement approval tiers by reviewing the monetary requisition approval tiers and ensuring that the orders meet the specified approval criteria."
+      "id": "Q4",
+      "question": "Should the agent calculate and display the late-delivery penalty costs based on the supplier terms, or only flag that a penalty applies?",
+      "answer": "Calculate and display the exact penalty cost in USD."
     },
     {
-      "id": "context",
-      "question": "What is the process for checking the criticality class of parts in the catalogue CSV?",
-      "answer": "The assistant checks the criticality class of parts in the catalogue CSV to ensure that the parts are appropriately prioritized and ordered."
+      "id": "Q5",
+      "question": "Does the agent need to verify the user's role or authority level before displaying the required approval tier, or should it simply state the tier required for the order value?",
+      "answer": "Simply state the required approval tier and the authorized roles for that tier without verifying the user's identity."
     }
   ],
   "needs_tools": [
@@ -74,53 +70,55 @@
     "claims": [
       {
         "claim_id": "claim_01",
-        "claim_text": "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-        "status": "unsupported",
-        "max_retrieval_score": 0.3532,
-        "supporting_sources": [],
-        "evidence_snippet": "[Section 1. Monetary Requisition Approval Tiers] Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chi",
-        "rationale": "Retrieval score (0.35 vs threshold 0.18) or domain term coverage (69% in corpus, 23% in top chunk) is insufficient. The provided documents do not support 'I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV'."
+        "claim_text": "Look up marine engine and deck spare parts from catalogue CSV",
+        "status": "supported",
+        "max_retrieval_score": 0.3049,
+        "supporting_sources": [
+          "spares_catalogue.csv",
+          "vessel_procurement_approval_matrix.pdf"
+        ],
+        "evidence_snippet": "Table spares_catalogue.csv Row 11 -> part_number: SP-4016 | part_name: Hydraulic Anchor Windlass Brake Lining Set | subsystem: Deck Machinery | unit_price_usd: 430 | stock_qty: 11 ",
+        "rationale": "The spares_catalogue.csv document explicitly contains the data structure and rows for marine engine and deck spare parts, directly supporting the lookup capability."
       },
       {
         "claim_id": "claim_02",
-        "claim_text": "calculates multi-unit order totals and supplier volume discounts",
+        "claim_text": "Calculate multi-unit order totals and supplier volume discounts",
         "status": "supported",
         "max_retrieval_score": 0.461,
         "supporting_sources": [
           "supplier_terms_and_discounts.pdf"
         ],
         "evidence_snippet": "[Approved Marine Supplier Terms, Volume Discounts] Approved Marine Supplier Terms, Volume Discounts & Warranty SLA (PROC-SUP-2026-01) Section 1. Approved Suppliers and Volume Disco",
-        "rationale": "Directly supported by supplier_terms_and_discounts.pdf (retrieval score 0.46, term coverage 57%)."
+        "rationale": "The supplier_terms_and_discounts.pdf document provides specific rules for volume discounts based on unit quantities, enabling the calculation of discounted totals."
       },
       {
         "claim_id": "claim_03",
-        "claim_text": "checks lead times and late-delivery penalties",
-        "status": "unsupported",
+        "claim_text": "Check lead times and late-delivery penalties",
+        "status": "partial",
         "max_retrieval_score": 0.1808,
-        "supporting_sources": [],
+        "supporting_sources": [
+          "supplier_terms_and_discounts.pdf"
+        ],
         "evidence_snippet": "[More / Units / Standard (Part 2)] ering 5 or more units of the same part number. Standard warranty coverage is 12 months from port delivery. SUP-AEGEAN (Aegean Seals and Auxiliari",
-        "rationale": "Retrieval score (0.18 vs threshold 0.18) or domain term coverage (20% in corpus, 20% in top chunk) is insufficient. The provided documents do not support 'checks lead times and late-delivery penalties'."
+        "rationale": "Lead times are explicitly available in the CSV. However, specific 'late-delivery penalties' are not clearly defined in the retrieved snippets; the PDF mentions delivery terms but the specific penalty calculation logic is not explicitly detailed in the provided evidence, making it partially supported."
       },
       {
         "claim_id": "claim_04",
-        "claim_text": "enforces our monetary procurement approval tiers",
+        "claim_text": "Enforce monetary procurement approval tiers",
         "status": "supported",
-        "max_retrieval_score": 0.5363,
+        "max_retrieval_score": 0.5696,
         "supporting_sources": [
           "vessel_procurement_approval_matrix.pdf"
         ],
         "evidence_snippet": "[Section 1. Monetary Requisition Approval Tiers] Section 1. Monetary Requisition Approval Tiers Tier 1 (Orders up to 3000 USD net value): May be approved directly by the Vessel Chi",
-        "rationale": "Directly supported by vessel_procurement_approval_matrix.pdf (retrieval score 0.54, term coverage 80%)."
+        "rationale": "The vessel_procurement_approval_matrix.pdf explicitly defines the monetary tiers and approval authorities, directly supporting the enforcement of these rules."
       }
     ],
-    "supported_count": 2,
-    "partial_count": 0,
-    "unsupported_count": 2,
-    "unsupported_ratio": 0.5,
-    "flagged_gaps": [
-      "I need a ship-spares procurement assistant for our fleet technical superintendents that looks up marine engine and deck spare parts from our catalogue CSV",
-      "checks lead times and late-delivery penalties"
-    ],
+    "supported_count": 3,
+    "partial_count": 1,
+    "unsupported_count": 0,
+    "unsupported_ratio": 0.0,
+    "flagged_gaps": [],
     "should_halt": false,
     "halt_reason": null
   }
